@@ -81,6 +81,7 @@ class FeedImporter
         foreach ($listaFeeds as $feed) {
             $tipo = ($feed['tipo'] ?? 'noticia') === 'artigo' ? 'artigo' : 'noticia';
             $limite = (int) $config['por_execucao'][$tipo];
+            $limiteFeed = (int) ($config['por_feed'][$tipo] ?? $limite);
 
             $feedsInfo[] = ['url' => $feed['url'], 'lidos' => 0, 'aceitos' => 0];
             $idx = count($feedsInfo) - 1;
@@ -102,7 +103,7 @@ class FeedImporter
             $limiteData = time() - ((int) $config['max_dias'][$tipo]) * 86400;
 
             foreach (self::lerItens($corpo) as $item) {
-                if ($novos[$tipo] >= $limite) {
+                if ($novos[$tipo] >= $limite || $feedsInfo[$idx]['aceitos'] >= $limiteFeed) {
                     break;
                 }
                 $feedsInfo[$idx]['lidos']++;

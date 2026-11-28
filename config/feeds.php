@@ -68,7 +68,9 @@ return [
     // Idade máxima das matérias, em dias, por tipo.
     'max_dias' => ['noticia' => 60, 'artigo' => 365],
     // Máximo de itens novos gravados por rodada, por tipo.
-    'por_execucao' => ['noticia' => 10, 'artigo' => 10],
+    'por_execucao' => ['noticia' => 10, 'artigo' => 14],
+    // Máximo de itens novos por fonte em cada rodada (impede que uma fonte ocupe todas as vagas).
+    'por_feed' => ['noticia' => 3, 'artigo' => 2],
     // Quando houver pelo menos N artigos externos, os artigos fixos da equipe (sem link) ficam
     // ocultos (continuam no banco). Use 0 para sempre mostrar os fixos junto com os externos.
     'ocultar_fixos_com_externos' => 3,

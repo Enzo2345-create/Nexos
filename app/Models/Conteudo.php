@@ -36,9 +36,31 @@ class Conteudo
         $stmt = $pdo->prepare(
             $base . 'AND a.link IS NOT NULL ORDER BY a.data_publicacao DESC, a.id_artigo DESC LIMIT :limite'
         );
-        $stmt->bindValue(':limite', $limiteExternos, \PDO::PARAM_INT);
+        $stmt->bindValue(':limite', 80, \PDO::PARAM_INT);
         $stmt->execute();
-        $externos = $stmt->fetchAll();
+        $todos = $stmt->fetchAll();
+
+        // Alterna entre as fontes (uma de cada vez) para a lista não ficar só com o site que publica mais.
+        $porFonte = [];
+        foreach ($todos as $r) {
+            $porFonte[(string) $r['fonte']][] = $r;
+        }
+        $externos = [];
+        while (count($externos) < $limiteExternos) {
+            $adicionou = false;
+            foreach (array_keys($porFonte) as $fonte) {
+                if (count($externos) >= $limiteExternos) {
+                    break;
+                }
+                if ($porFonte[$fonte]) {
+                    $externos[] = array_shift($porFonte[$fonte]);
+                    $adicionou = true;
+                }
+            }
+            if (!$adicionou) {
+                break;
+            }
+        }
 
         // Artigos externos que já receberam resenhas continuam na lista, mesmo quando saem dos mais recentes.
         $ids = array_column($externos, 'id_artigo');

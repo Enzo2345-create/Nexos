@@ -216,7 +216,22 @@
   let atual = 0;
 
   async function carregarQuiz(){
-    try { PERGUNTAS=await request(api+"/quiz"); if(!PERGUNTAS.length){$("#quizPergunta").textContent="Novas perguntas em breve.";$("#quizOpcoes").innerHTML="";return;} atual=0;renderPergunta(); }
+    try {
+      const resposta = await request(api + "/quiz");
+      // O servidor envia {date, questions, ...}; aceitar também uma lista mantém
+      // compatibilidade com versões antigas da rota.
+      PERGUNTAS = Array.isArray(resposta) ? resposta : (resposta.questions || []);
+      if (!PERGUNTAS.length) {
+        $("#quizContador").textContent = "Quiz do dia";
+        $("#quizBarra").style.width = "0%";
+        $("#quizPergunta").textContent = "Nenhuma pergunta disponível hoje. Confira se as migrações do quiz foram aplicadas.";
+        $("#quizOpcoes").innerHTML = "";
+        $("#quizProxima").classList.add("d-none");
+        return;
+      }
+      atual = 0;
+      renderPergunta();
+    }
     catch(err){$("#quizPergunta").textContent="O questionário está indisponível.";$("#quizFeedback").textContent=err.message;}
   }
 

@@ -344,7 +344,7 @@
             <div class="col-lg-7">
               <div class="quiz-panel">
                 <div class="d-flex justify-content-between small opacity-75 mb-2">
-                  <span id="quizContador">Pergunta 1 de 4</span><span><span class="js-meus-pontos">0</span> pts</span>
+                  <span id="quizContador">Carregando quiz...</span><span><span class="js-meus-pontos">0</span> pts</span>
                 </div>
                 <div class="progress progress-raizes mb-4"><div class="progress-bar" id="quizBarra" style="width: 25%"></div></div>
                 <h3 class="mb-4" id="quizPergunta">Carregando...</h3>

@@ -229,7 +229,22 @@
   $("#listaResenhas")?.addEventListener("change", async e=>{const s=e.target.closest("[data-nota]");if(!s||!s.value)return;try{await request(`${$("#painelResenhas").dataset.api}/rate`,{csrf:$("#painelResenhas").dataset.csrf,review_id:s.dataset.nota,rating:s.value});aviso("Avaliação salva.");}catch(err){aviso(err.message);}});
   $("#listaResenhas")?.addEventListener("click",async e=>{const b=e.target.closest("[data-apagar-resenha]");if(!b||!confirm("Excluir esta resenha?"))return;try{await request(`${$("#painelResenhas").dataset.api}/removeReview/${b.dataset.apagarResenha}`,{csrf:$("#painelResenhas").dataset.csrf});carregarResenhas($("#resenhaArtigoId").value);}catch(err){aviso(err.message);}});
   $("#listaResenhas")?.addEventListener("click",async e=>{const b=e.target.closest("[data-editar-resenha]");if(!b)return;const text=prompt("Edite sua resenha:",decodeURIComponent(b.dataset.texto));if(text===null)return;try{await request(`${$("#painelResenhas").dataset.api}/updateReview/${b.dataset.editarResenha}`,{csrf:$("#painelResenhas").dataset.csrf,text});carregarResenhas($("#resenhaArtigoId").value);}catch(err){aviso(err.message);}});
-  $("#formResenha")?.addEventListener("submit",async e=>{e.preventDefault();try{const nova=await request(`${$("#painelResenhas").dataset.api}/review`,Object.fromEntries(new FormData(e.currentTarget)));const idArtigo=$("#resenhaArtigoId").value;e.currentTarget.reset();$("#resenhaArtigoId").value=idArtigo;await carregarResenhas(idArtigo,nova.id);mostrarMsgResenha("Resenha publicada! Ela aparece logo abaixo, no topo da lista.");aviso("Resenha publicada.");}catch(err){aviso(err.message);}});
+  $("#formResenha")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget; // guardado antes do await: depois dele o navegador zera e.currentTarget
+    const botao = form.querySelector('[type="submit"]');
+    botao.disabled = true;
+    try {
+      const idArtigo = $("#resenhaArtigoId").value;
+      const nova = await request(`${$("#painelResenhas").dataset.api}/review`, Object.fromEntries(new FormData(form)));
+      form.reset(); // limpa a caixa de texto
+      $("#resenhaArtigoId").value = idArtigo;
+      await carregarResenhas(idArtigo, nova.id);
+      mostrarMsgResenha("Resenha publicada! Ela aparece logo abaixo, no topo da lista.");
+      aviso("Resenha publicada.");
+    } catch (err) { aviso(err.message); }
+    finally { botao.disabled = false; }
+  });
 
   /* ---------- Carrossel "Em alta" / "Para você" ---------- */
   $("#abasDestaques")?.addEventListener("click", (e) => {

@@ -404,3 +404,20 @@ h1, h2, h3, h4, h5, .font-display {
   .quiz-panel { padding: 1.25rem; }
   .cover img { box-shadow: 5px 5px 0 var(--rz-ink); }
 }
+
+/* ---------- Resenhas: controles com o mesmo tamanho e estilo ---------- */
+.resenha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.resenha-acoes .form-select,
+.resenha-acoes .btn-resenha {
+  height: 2.25rem; padding: 0 .9rem; font-size: .75rem; font-weight: 700; line-height: 1;
+  letter-spacing: .08em; text-transform: uppercase; border: 2px solid var(--rz-ink); border-radius: 0;
+  display: inline-flex; align-items: center; box-shadow: none;
+}
+.resenha-acoes .form-select { width: auto; padding-right: 2rem; background-color: transparent; color: var(--rz-ink); }
+.resenha-acoes .btn-resenha { background: transparent; color: var(--rz-ink); transition: background-color .15s ease, color .15s ease; }
+.resenha-acoes .btn-resenha:hover { background: var(--rz-ink); color: var(--rz-cream); }
+.resenha-acoes .btn-resenha-perigo { color: #9b1c1c; border-color: #9b1c1c; }
+.resenha-acoes .btn-resenha-perigo:hover { background: #9b1c1c; color: #fff; }
+.resenha-nova { animation: resenhaNova 2.4s ease-out 1; border-color: var(--rz-gold) !important; }
+@keyframes resenhaNova { 0%, 60% { background-color: rgba(230, 180, 60, .28); } 100% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .resenha-nova { animation: none; } }

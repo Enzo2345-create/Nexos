@@ -172,6 +172,7 @@
           <label class="visually-hidden" for="buscaArtigo">Pesquisar artigos</label><input class="form-control" type="search" id="buscaArtigo" placeholder="Buscar por palavra-chave ou autor" style="max-width:310px">
           <div class="d-flex flex-wrap gap-2" id="filtroArtigos">
             <button class="btn-chip active" data-filter="todos">Todos</button>
+            <button class="btn-chip" data-filter="com-resenha"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Com resenha</button>
             <?php foreach ($categorias as $cat): ?>
               <button class="btn-chip" data-filter="<?= e($cat['slug']) ?>"><?= e($cat['nome']) ?></button>
             <?php endforeach; ?>
@@ -186,7 +187,7 @@
 
         <div class="row g-4" id="listaArtigos">
           <?php foreach ($artigos as $a): ?>
-            <div class="col-md-6 col-lg-4 artigo reveal" data-cat="<?= e($a['slug']) ?>" data-author="<?= e($a['autor'] ?? 'Equipe Nexos') ?>" data-search="<?= e(strip_tags($a['conteudo'])) ?>">
+            <div class="col-md-6 col-lg-4 artigo reveal" data-cat="<?= e($a['slug']) ?>" data-resenhas="<?= (int) ($a['resenhas'] ?? 0) ?>" data-author="<?= e($a['autor'] ?? 'Equipe Nexos') ?>" data-search="<?= e(strip_tags($a['conteudo'])) ?>">
               <article class="card-raizes">
                 <?php if (!empty($a['imagem'])): ?>
                   <?php if (!empty($a['link'])): /* foto de um site externo: se não carregar, volta ao cartão com ícone */ ?>
@@ -344,7 +345,7 @@
             <div class="col-lg-7">
               <div class="quiz-panel">
                 <div class="d-flex justify-content-between small opacity-75 mb-2">
-                  <span id="quizContador">Carregando quiz...</span><span><span class="js-meus-pontos">0</span> pts</span>
+                  <span id="quizContador">Pergunta 1 de 4</span><span><span class="js-meus-pontos">0</span> pts</span>
                 </div>
                 <div class="progress progress-raizes mb-4"><div class="progress-bar" id="quizBarra" style="width: 25%"></div></div>
                 <h3 class="mb-4" id="quizPergunta">Carregando...</h3>

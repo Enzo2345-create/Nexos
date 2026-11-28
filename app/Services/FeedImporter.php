@@ -74,7 +74,11 @@ class FeedImporter
         $aceitas = [];
         $vistos = [];
 
-        foreach ($config['feeds'] as $feed) {
+        // Embaralha as fontes: com muitas fontes e tempo limite, assim todas têm vez ao longo do dia.
+        $listaFeeds = $config['feeds'];
+        shuffle($listaFeeds);
+
+        foreach ($listaFeeds as $feed) {
             $tipo = ($feed['tipo'] ?? 'noticia') === 'artigo' ? 'artigo' : 'noticia';
             $limite = (int) $config['por_execucao'][$tipo];
 
@@ -432,10 +436,10 @@ class FeedImporter
         if (preg_match('/indigen|quilomb|funai/', $texto)) {
             return 'indigena';
         }
-        if (preg_match('/xenofob|imigrant|refugiad|migrant/', $texto)) {
+        if (preg_match('/xenofob|xenophob|imigrant|immigra|inmigra|refugiad|refugee|migrant/', $texto)) {
             return 'imigracao';
         }
-        if (preg_match('/escola|educacao|ensino|professor|estudante|10\.639|11\.645/', $texto)) {
+        if (preg_match('/escola|educacao|ensino|professor|estudante|10\.639|11\.645|school|education|teacher|student|educacion/', $texto)) {
             return 'educacao';
         }
 

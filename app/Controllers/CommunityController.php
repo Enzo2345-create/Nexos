@@ -27,37 +27,8 @@ class CommunityController
 
     public function quiz(): void
     {
-        $db = Database::connect();
-        $today = $this->quizDate();
-        $this->ensureDailyQuiz($db, $today);
-
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        $userId = (int)($_SESSION['user']['id'] ?? 0);
-        $stmt = $db->prepare(
-            'SELECT d.id_quiz,d.pergunta,d.opcao_a,d.opcao_b,d.opcao_c,d.opcao_d,d.fonte,
-                    r.escolha AS escolha_anterior,r.correta AS acertou_antes,r.pontos AS pontos_anteriores,
-                    d.correta AS resposta_correta
-             FROM QuizDiario d
-             LEFT JOIN QuizResposta r ON r.data_quiz=d.data_quiz AND r.id_quiz=d.id_quiz AND r.id_usuario=?
-             WHERE d.data_quiz=? ORDER BY d.ordem'
-        );
-        $stmt->execute([$userId ?: null, $today]);
-        $rows = $stmt->fetchAll();
-        $questions = array_map(static function ($q) {
-            $answered = $q['escolha_anterior'] !== null;
-            return [
-                'id' => (int)$q['id_quiz'],
-                'p' => $q['pergunta'],
-                'o' => [$q['opcao_a'], $q['opcao_b'], $q['opcao_c'], $q['opcao_d']],
-                'answered' => $answered,
-                'choice' => $answered ? (int)$q['escolha_anterior'] : null,
-                'correct' => $answered ? (bool)$q['acertou_antes'] : null,
-                'correctChoice' => $answered ? (int)$q['resposta_correta'] : null,
-                'earned' => $answered ? (int)$q['pontos_anteriores'] : 0,
-                'source' => $answered ? $q['fonte'] : null,
-            ];
-        }, $rows);
-        $this->json(['date' => $today, 'questions' => $questions, 'correctPoints' => 10, 'incorrectPoints' => 2]);
+        $rows=Database::connect()->query('SELECT id_quiz,pergunta,opcao_a,opcao_b,opcao_c,opcao_d FROM Quiz WHERE publicado=1 ORDER BY id_quiz')->fetchAll();
+        $this->json(array_map(static fn($q)=>['id'=>(int)$q['id_quiz'],'p'=>$q['pergunta'],'o'=>[$q['opcao_a'],$q['opcao_b'],$q['opcao_c'],$q['opcao_d']]],$rows));
     }
 
     public function create(): void
@@ -121,7 +92,7 @@ class CommunityController
         if (!$article || mb_strlen($text)<20 || mb_strlen($text)>5000) $this->json(['error'=>'A resenha deve ter entre 20 e 5000 caracteres.'],422);
         $db=Database::connect(); $s=$db->prepare('INSERT INTO Resenha(id_artigo,autor,texto,avaliacao,id_usuario) SELECT id_artigo,?,?,0,? FROM Artigo WHERE id_artigo=? AND publicado=1'); $s->execute([$u['name'],$text,$u['id'],$article]);
         if (!$s->rowCount()) $this->json(['error'=>'Artigo não encontrado.'],404);
-        $this->json(['ok'=>true],201);
+        $this->json(['ok'=>true,'id'=>(int)$db->lastInsertId()],201);
     }
 
     public function updateReview(string $id=''): void
@@ -143,63 +114,14 @@ class CommunityController
 
     public function answer(): void
     {
-        $this->requirePost();
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        $this->csrf();
-        $user = $_SESSION['user'] ?? null;
-        $question = (int)($_POST['question'] ?? 0);
-        $choice = (int)($_POST['choice'] ?? -1);
-        if ($question < 1 || $choice < 0 || $choice > 3) $this->json(['error' => 'Resposta inválida.'], 422);
-
-        $db = Database::connect();
-        $today = $this->quizDate();
-        $find = $db->prepare('SELECT correta,fonte FROM QuizDiario WHERE data_quiz=? AND id_quiz=?');
-        $find->execute([$today, $question]);
-        $dailyQuestion = $find->fetch();
-        if (!$dailyQuestion) $this->json(['error' => 'Esta pergunta não faz parte do quiz de hoje.'], 404);
-
-        $correct = $choice === (int)$dailyQuestion['correta'];
-        $earned = $correct ? 10 : 2;
-        $points = 0;
-        $alreadyAnswered = false;
-
-        if ($user) {
-            $db->beginTransaction();
-            try {
-                $save = $db->prepare('INSERT INTO QuizResposta(id_usuario,data_quiz,id_quiz,escolha,correta,pontos) VALUES(?,?,?,?,?,?)');
-                $save->execute([(int)$user['id'], $today, $question, $choice, $correct ? 1 : 0, $earned]);
-                $reference = 'diario-' . $today . '-' . $question;
-                $award = $db->prepare('INSERT IGNORE INTO Pontuacao(id_usuario,atividade,referencia,pontos) VALUES(?,?,?,?)');
-                $award->execute([(int)$user['id'], 'quiz_diario', $reference, $earned]);
-                $db->commit();
-            } catch (\PDOException $e) {
-                if ($db->inTransaction()) $db->rollBack();
-                if ($e->getCode() !== '23000') throw $e;
-                $alreadyAnswered = true;
-                $prior = $db->prepare('SELECT escolha,correta,pontos FROM QuizResposta WHERE id_usuario=? AND data_quiz=? AND id_quiz=?');
-                $prior->execute([(int)$user['id'], $today, $question]);
-                $previous = $prior->fetch();
-                if (!$previous) throw $e;
-                $choice = (int)$previous['escolha'];
-                $correct = (bool)$previous['correta'];
-                $earned = (int)$previous['pontos'];
-            }
-            $sum = $db->prepare('SELECT COALESCE(SUM(pontos),0) FROM Pontuacao WHERE id_usuario=?');
-            $sum->execute([(int)$user['id']]);
-            $points = (int)$sum->fetchColumn();
-        } else {
-            $earned = 0;
-        }
-
-        $this->json([
-            'correct' => $correct,
-            'correctChoice' => (int)$dailyQuestion['correta'],
-            'choice' => $choice,
-            'earned' => $earned,
-            'points' => $points,
-            'alreadyAnswered' => $alreadyAnswered,
-            'source' => $dailyQuestion['fonte'],
-        ]);
+        $this->requirePost(); if(session_status()===PHP_SESSION_NONE)session_start(); $u=$_SESSION['user']??null; $this->csrf();
+        $question=(int)($_POST['question']??0); $choice=(int)($_POST['choice']??-1);
+        if ($question<1 || $choice<0 || $choice>3) $this->json(['error'=>'Resposta inválida.'],422);
+        $find=Database::connect()->prepare('SELECT correta FROM Quiz WHERE id_quiz=? AND publicado=1');$find->execute([$question]);$correct=$find->fetchColumn();if($correct===false)$this->json(['error'=>'Pergunta não encontrada.'],404);
+        $earned=0;
+        if ($u && $choice===(int)$correct && $this->award((int)$u['id'],'quiz',date('Y-m-d').'-'.$question,10)) $earned=10;
+        $points=0;if($u){$stmt=Database::connect()->prepare('SELECT COALESCE(SUM(pontos),0) FROM Pontuacao WHERE id_usuario=?'); $stmt->execute([(int)$u['id']]);$points=(int)$stmt->fetchColumn();}
+        $this->json(['correct'=>$choice===(int)$correct,'correctChoice'=>(int)$correct,'earned'=>$earned,'points'=>$points]);
     }
 
     public function readArticle(string $id=''): void
@@ -208,69 +130,6 @@ class CommunityController
     }
 
     private function award(int $user,string $activity,string $ref,int $points): bool { $s=Database::connect()->prepare('INSERT IGNORE INTO Pontuacao(id_usuario,atividade,referencia,pontos) VALUES(?,?,?,?)'); $s->execute([$user,$activity,$ref,$points]); return $s->rowCount()===1; }
-
-    private function quizDate(): string
-    {
-        return (new \DateTimeImmutable('now', new \DateTimeZone('America/Bahia')))->format('Y-m-d');
-    }
-
-    private function ensureDailyQuiz(\PDO $db, string $today): void
-    {
-        $db->beginTransaction();
-        try {
-            // Um registro fixo serializa a criação do quiz do dia, inclusive se várias pessoas
-            // abrirem a página ao mesmo tempo.
-            $db->query('SELECT id FROM QuizRotacao WHERE id=1 FOR UPDATE')->fetchColumn();
-            $check = $db->prepare('SELECT COUNT(*) FROM QuizDiario WHERE data_quiz=?');
-            $check->execute([$today]);
-            $existing = (int)$check->fetchColumn();
-            if ($existing >= 10) {
-                $db->commit();
-                return;
-            }
-
-            $missing = 10 - $existing;
-            $selectAvailable = static function () use ($db, $today): array {
-                $stmt = $db->prepare(
-                    'SELECT q.id_quiz,q.pergunta,q.opcao_a,q.opcao_b,q.opcao_c,q.opcao_d,q.correta,q.fonte
-                     FROM Quiz q
-                     LEFT JOIN QuizUso u ON u.id_quiz=q.id_quiz
-                     WHERE q.publicado=1 AND q.fonte IS NOT NULL AND q.fonte<>\'\'
-                       AND u.id_quiz IS NULL
-                       AND NOT EXISTS (SELECT 1 FROM QuizDiario d WHERE d.data_quiz=? AND d.id_quiz=q.id_quiz)
-                     ORDER BY RAND()'
-                );
-                $stmt->execute([$today]);
-                return $stmt->fetchAll();
-            };
-            $available = $selectAvailable();
-            if (count($available) < $missing) {
-                // Reinicia o ciclo sem liberar perguntas já usadas no quiz de hoje.
-                $reset = $db->prepare(
-                    'DELETE FROM QuizUso WHERE id_quiz NOT IN
-                     (SELECT id_quiz FROM QuizDiario WHERE data_quiz=?)'
-                );
-                $reset->execute([$today]);
-                $available = $selectAvailable();
-            }
-
-            $insertDaily = $db->prepare(
-                'INSERT INTO QuizDiario(data_quiz,id_quiz,ordem,pergunta,opcao_a,opcao_b,opcao_c,opcao_d,correta,fonte)
-                 VALUES(?,?,?,?,?,?,?,?,?,?)'
-            );
-            $markUsed = $db->prepare('INSERT INTO QuizUso(id_quiz,data_uso) VALUES(?,?) ON DUPLICATE KEY UPDATE data_uso=VALUES(data_uso)');
-            foreach (array_slice($available, 0, $missing) as $offset => $q) {
-                $order = $existing + $offset + 1;
-                $insertDaily->execute([$today,(int)$q['id_quiz'],$order,$q['pergunta'],$q['opcao_a'],$q['opcao_b'],$q['opcao_c'],$q['opcao_d'],(int)$q['correta'],$q['fonte']]);
-                $markUsed->execute([(int)$q['id_quiz'],$today]);
-            }
-            $db->commit();
-        } catch (\Throwable $e) {
-            if ($db->inTransaction()) $db->rollBack();
-            throw $e;
-        }
-    }
-
     private function user(): array { if (session_status()===PHP_SESSION_NONE) session_start(); if (empty($_SESSION['user']['id'])) $this->json(['error'=>'Entre na sua conta para continuar.'],401); return $_SESSION['user']; }
     private function csrf(): void { if (session_status()===PHP_SESSION_NONE) session_start(); if (!hash_equals($_SESSION['csrf']??'',$_POST['csrf']??'')) $this->json(['error'=>'Sessão expirada. Atualize a página.'],403); }
     private function requirePost(): void { if ($_SERVER['REQUEST_METHOD']!=='POST') $this->json(['error'=>'Método não permitido.'],405); }

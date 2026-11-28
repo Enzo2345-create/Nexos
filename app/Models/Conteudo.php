@@ -17,7 +17,7 @@ class Conteudo
      * Artigos externos mais recentes (com link) e, como reserva, os artigos fixos da equipe (sem link).
      * Quando já há externos suficientes (config 'ocultar_fixos_com_externos'), os fixos não aparecem.
      */
-    public static function artigos(int $limiteExternos = 6): array
+    public static function artigos(int $limiteExternos = 12): array
     {
         $config = require __DIR__ . '/../../config/feeds.php';
         $minimo = (int) ($config['ocultar_fixos_com_externos'] ?? 0);
@@ -25,6 +25,7 @@ class Conteudo
         $pdo = Database::connect();
         $base = 'SELECT a.id_artigo, a.titulo, a.resumo, a.conteudo, a.imagem, a.imagem_alt, a.icone,
                         a.link, a.fonte, c.slug, c.nome AS categoria,
+                        (SELECT COUNT(*) FROM Resenha rc WHERE rc.id_artigo = a.id_artigo AND rc.publicado = 1) AS resenhas,
                         COALESCE(p.nome_pessoa, a.fonte, \'Equipe Nexos\') AS autor
                  FROM artigo a
                  INNER JOIN categoria c ON c.id_categoria = a.id_categoria

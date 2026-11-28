@@ -76,39 +76,106 @@
           <span class="kicker text-maroon">Nº 01 · 2026</span>
         </div>
 
-        <div class="row g-4 g-lg-5">
-          <div class="col-lg-8">
-            <figure class="cover reveal">
-              <img src="<?= asset('assets/hero.jpg') ?>" alt="Ilustração com uma liderança indígena, uma mulher negra de turbante, um jovem negro e uma mulher de origem asiática diante de um sol dourado e de uma favela do Rio" width="1536" height="1024">
-              <figcaption class="cover-tag">Capa</figcaption>
-            </figure>
-            <div class="reveal">
-              <h1>Diversidade não é tema de um dia. <em>É conversa de todo dia.</em></h1>
-              <p class="lead mb-4">
-                Um espaço seguro para estudantes e professores debaterem, lerem e aprenderem sobre as muitas
-                raízes que formam o Brasil — negras, indígenas, asiáticas, ciganas, imigrantes.
-              </p>
-              <div class="d-flex flex-wrap gap-3 mb-5">
-                <a href="#comunidade" class="btn btn-raizes">Entrar na conversa <i class="bi bi-arrow-right ms-2"></i></a>
-                <a href="#desafio" class="btn btn-raizes-outline">Fazer o desafio</a>
+        <div class="reveal hero-intro">
+          <h1>Diversidade não é tema de um dia. <em>É conversa de todo dia.</em></h1>
+          <p class="lead mb-4">
+            Um espaço seguro para estudantes e professores debaterem, lerem e aprenderem sobre as muitas
+            raízes que formam o Brasil — negras, indígenas, asiáticas, ciganas, imigrantes.
+          </p>
+          <div class="d-flex flex-wrap gap-3 mb-5">
+            <a href="#comunidade" class="btn btn-raizes">Entrar na conversa <i class="bi bi-arrow-right ms-2"></i></a>
+            <a href="#desafio" class="btn btn-raizes-outline">Fazer o desafio</a>
+          </div>
+        </div>
+
+        <?php
+        $logado = !empty($_SESSION['user']['id']);
+        $imgUrl = static fn (string $img): string => preg_match('#^https?://#i', $img) ? e($img) : asset($img);
+        $carrossel = static function (array $itens, string $id) use ($imgUrl): void { ?>
+          <div id="<?= e($id) ?>" class="carousel slide destaque-carousel" data-bs-ride="carousel" data-bs-interval="7000" aria-roledescription="carrossel">
+            <div class="carousel-inner">
+              <?php foreach ($itens as $i => $it): ?>
+                <div class="carousel-item<?= $i === 0 ? ' active' : '' ?>">
+                  <article class="destaque-slide">
+                    <div class="destaque-media">
+                      <?php if (!empty($it['imagem'])): ?>
+                        <img src="<?= $imgUrl($it['imagem']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                      <?php endif; ?>
+                      <div class="destaque-padrao" aria-hidden="true"><i class="bi <?= e($it['icone']) ?>"></i></div>
+                    </div>
+                    <div class="destaque-body">
+                      <div class="destaque-meta">
+                        <span class="badge-cat badge-<?= e($it['slug']) ?>"><?= e($it['rotulo']) ?></span>
+                        <?php if (!empty($it['selo'])): ?><span class="destaque-selo"><?= e($it['selo']) ?></span><?php endif; ?>
+                      </div>
+                      <h3><?= e($it['titulo']) ?></h3>
+                      <p><?= e($it['resumo']) ?></p>
+                      <div class="d-flex flex-wrap gap-2 mt-auto">
+                        <?php if ($it['tipo'] === 'artigo'): ?>
+                          <button type="button" class="btn btn-raizes btn-sm" data-artigo="artigo-<?= (int) $it['id'] ?>" data-artigo-id="<?= (int) $it['id'] ?>"><?= $it['externo'] ? 'Ver resenhas' : 'Ler artigo' ?> <i class="bi bi-arrow-right"></i></button>
+                          <?php if ($it['externo']): ?>
+                            <a class="btn btn-raizes-outline btn-sm" href="<?= e($it['link']) ?>" target="_blank" rel="noopener noreferrer">Ler em <?= e($it['fonte']) ?> <i class="bi bi-box-arrow-up-right"></i></a>
+                          <?php endif; ?>
+                        <?php elseif ($it['tipo'] === 'forum'): ?>
+                          <a class="btn btn-raizes btn-sm" href="#comunidade">Entrar na discussão <i class="bi bi-arrow-right"></i></a>
+                        <?php else: ?>
+                          <a class="btn btn-raizes btn-sm" href="<?= e($it['link']) ?>"<?= $it['externo'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>Ler notícia <i class="bi bi-arrow-right"></i></a>
+                        <?php endif; ?>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              <?php endforeach; ?>
+            </div>
+            <div class="destaque-controles">
+              <div class="carousel-indicators">
+                <?php foreach ($itens as $i => $it): ?>
+                  <button type="button" data-bs-target="#<?= e($id) ?>" data-bs-slide-to="<?= (int) $i ?>"<?= $i === 0 ? ' class="active" aria-current="true"' : '' ?> aria-label="Slide <?= (int) $i + 1 ?>"></button>
+                <?php endforeach; ?>
               </div>
-              <div class="row g-0 stats">
-                <div class="col-4 stat"><strong data-count="10639">0</strong><span>Lei nº 10.639/2003</span></div>
-                <div class="col-4 stat"><strong data-count="5">0</strong><span>categorias de cor ou raça (IBGE)</span></div>
-                <div class="col-4 stat"><strong data-count="3">0</strong><span>séculos de escravidão no Brasil</span></div>
+              <div class="d-flex gap-2">
+                <button type="button" class="destaque-seta" data-bs-target="#<?= e($id) ?>" data-bs-slide="prev" aria-label="Anterior"><i class="bi bi-arrow-left"></i></button>
+                <button type="button" class="destaque-seta" data-bs-target="#<?= e($id) ?>" data-bs-slide="next" aria-label="Próximo"><i class="bi bi-arrow-right"></i></button>
               </div>
             </div>
           </div>
+        <?php }; ?>
 
-          <!-- Em debate: preenchido pelo jv/script.js com os tópicos do fórum -->
-          <aside class="col-lg-4">
-            <div class="debate-col reveal">
-              <h2>Em debate</h2>
-              <div id="emDebate"></div>
-              <a href="#comunidade" class="link-more d-inline-block mt-4">Todas as discussões <i class="bi bi-arrow-right"></i></a>
+        <?php if (!empty($destaquesAlta) || $logado): ?>
+          <div class="destaques reveal" id="destaques">
+            <div class="destaques-head">
+              <h2 class="destaques-titulo">Em destaque</h2>
+              <div class="d-flex flex-wrap gap-2" id="abasDestaques">
+                <button type="button" class="btn-chip active" data-painel="alta"><i class="bi bi-fire" aria-hidden="true"></i> Em alta</button>
+                <?php if ($logado): ?>
+                  <button type="button" class="btn-chip" data-painel="voce"><i class="bi bi-heart" aria-hidden="true"></i> Para você</button>
+                <?php endif; ?>
+              </div>
             </div>
-          </aside>
-        </div>
+
+            <div data-painel-destaque="alta">
+              <?php if (!empty($destaquesAlta)): $carrossel($destaquesAlta, 'carrosselAlta'); else: ?>
+                <p class="text-soft mb-0">Ainda não há movimento suficiente para montar o que está em alta.</p>
+              <?php endif; ?>
+            </div>
+
+            <?php if ($logado): ?>
+              <div data-painel-destaque="voce" class="d-none">
+                <?php if (!empty($destaquesVoce)): $carrossel($destaquesVoce, 'carrosselVoce'); else: ?>
+                  <div class="destaque-vazio">
+                    <h3>Seus assuntos favoritos aparecem aqui</h3>
+                    <p>Leia artigos, escreva resenhas ou participe do fórum. Com o tempo, esta aba mostra os temas que você mais acompanha.</p>
+                    <div class="d-flex flex-wrap gap-2">
+                      <a href="#artigos" class="btn btn-raizes btn-sm">Ver artigos</a>
+                      <a href="#comunidade" class="btn btn-raizes-outline btn-sm">Ir ao fórum</a>
+                    </div>
+                  </div>
+                <?php endif; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
+
       </div>
     </section>
 
@@ -472,15 +539,16 @@
           <div class="text-soft" id="modalArtigoTexto"></div>
           <div class="border-top mt-4 pt-4" id="painelResenhas" data-api="<?= e(url('community')) ?>" data-profile-url="<?= e(url('auth/view')) ?>" data-csrf="<?= e($csrfToken) ?>" data-user-id="<?= (int)($_SESSION['user']['id'] ?? 0) ?>" data-role="<?= e($_SESSION['user']['role'] ?? '') ?>">
             <h3 class="h5">Resenhas da comunidade</h3>
-            <div id="listaResenhas" class="d-grid gap-3 mb-3"></div>
             <?php if (!empty($_SESSION['user']['id'])): ?>
-            <form id="formResenha" class="d-grid gap-2">
+            <form id="formResenha" class="d-grid gap-2 mb-3">
               <input type="hidden" name="csrf" value="<?= e($csrfToken) ?>"><input type="hidden" name="article_id" id="resenhaArtigoId">
               <label for="textoResenha" class="form-label fw-semibold">Escreva uma resenha (20 a 5000 caracteres)</label>
               <textarea class="form-control" name="text" id="textoResenha" rows="3" minlength="20" maxlength="5000" required></textarea>
               <button class="btn btn-raizes btn-sm" type="submit">Publicar resenha</button>
             </form>
-            <?php else: ?><p class="small text-soft mb-0">Entre na sua conta para publicar e avaliar resenhas.</p><?php endif; ?>
+            <div id="msgResenha" class="resenha-msg d-none" role="status"></div>
+            <?php else: ?><p class="small text-soft mb-3">Entre na sua conta para publicar e avaliar resenhas.</p><?php endif; ?>
+            <div id="listaResenhas" class="d-grid gap-3"></div>
           </div>
         </div>
         <div class="modal-footer border-0">

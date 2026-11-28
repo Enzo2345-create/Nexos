@@ -2,6 +2,7 @@
 namespace App\Controllers;
 
 use App\Models\Conteudo;
+use App\Models\Destaques;
 use App\Services\FeedImporter;
 
 class HomeController
@@ -24,6 +25,8 @@ class HomeController
             'noticiaDestaque' => null,
             'noticias' => [],
             'conteudoErro' => '',
+            'destaquesAlta' => [],
+            'destaquesVoce' => [],
         ];
 
         // Busca notícias novas na internet (no máximo a cada 6 horas) antes de ler do banco.
@@ -39,6 +42,17 @@ class HomeController
             error_log('[nexos] conteúdo: ' . $e->getMessage());
             $dados['conteudoErro'] = 'Não foi possível carregar o conteúdo do banco. '
                 . 'Confira se o MySQL está ligado e se os arquivos database/conteudo.sql e database/externos.sql foram executados.';
+        }
+
+        // Carrossel "Em alta" / "Para você": se algo falhar aqui, o resto da página continua normal.
+        try {
+            $ids = array_map('intval', array_column($dados['artigos'], 'id_artigo'));
+            $dados['destaquesAlta'] = Destaques::emAlta($ids, 6);
+            if (!empty($_SESSION['user']['id'])) {
+                $dados['destaquesVoce'] = Destaques::paraVoce((int) $_SESSION['user']['id'], $ids, 6);
+            }
+        } catch (\Throwable $e) {
+            error_log('[nexos] destaques: ' . $e->getMessage());
         }
 
         $this->render('home/index', $dados + [

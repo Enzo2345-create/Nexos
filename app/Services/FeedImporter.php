@@ -349,15 +349,103 @@ class FeedImporter
         return null;
     }
 
+    /**
+     * Baixa só o começo de uma página (até o </head>, onde ficam as metatags). Usa um User-Agent de navegador
+     * porque muitos sites recusam robôs desconhecidos.
+     */
+    private static function baixarPagina(string $url): ?string
+    {
+        if (!function_exists('curl_init')) {
+            return self::baixar($url);
+        }
+
+        $corpo = '';
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 4,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 6,
+            CURLOPT_ENCODING => '',
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+            CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml', 'Accept-Language: pt-BR,pt;q=0.9,en;q=0.8'],
+            CURLOPT_WRITEFUNCTION => static function ($ch, string $dados) use (&$corpo): int {
+                $corpo .= $dados;
+
+                // Já veio o <head> inteiro (ou a página é enorme): para de baixar.
+                return (stripos($corpo, '</head>') !== false || strlen($corpo) > 400000) ? 0 : strlen($dados);
+            },
+        ]);
+        curl_exec($ch);
+        $codigo = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return ($codigo >= 200 && $codigo < 300 && $corpo !== '') ? $corpo : null;
+    }
+
+    /**
+     * Garante foto nas notícias que vão para os cartões em destaque: as que ainda não têm tentam pegar a
+     * foto da própria matéria agora e gravam no banco. Falhas ficam anotadas por 6 horas (sem insistir).
+     *
+     * @param array $noticias lista já ordenada por prioridade (alterada por referência)
+     */
+    public static function completarFotosNoticias(array &$noticias, int $quantasComFoto = 2, int $tentativas = 4): void
+    {
+        $comFoto = 0;
+        foreach ($noticias as $n) {
+            if (!empty($n['imagem'])) {
+                $comFoto++;
+            }
+        }
+        if ($comFoto >= $quantasComFoto) {
+            return;
+        }
+
+        $arquivo = __DIR__ . '/../../storage/fotos_falhas.json';
+        $falhas = is_file($arquivo) ? (json_decode((string) @file_get_contents($arquivo), true) ?: []) : [];
+        $agora = time();
+        $feitas = 0;
+        $salva = Database::connect()->prepare('UPDATE noticia SET imagem = ? WHERE id_noticia = ?');
+
+        foreach ($noticias as &$n) {
+            if ($comFoto >= $quantasComFoto || $feitas >= $tentativas) {
+                break;
+            }
+            if (!empty($n['imagem']) || empty($n['link'])) {
+                continue;
+            }
+            if (($falhas[$n['link']] ?? 0) > $agora - 6 * 3600) {
+                continue; // falhou há pouco tempo: não insiste
+            }
+
+            $feitas++;
+            $img = self::imagemDaPagina($n['link']);
+            if ($img !== null) {
+                $salva->execute([$img, $n['id_noticia']]);
+                $n['imagem'] = $img;
+                $comFoto++;
+                unset($falhas[$n['link']]);
+            } else {
+                $falhas[$n['link']] = $agora;
+            }
+        }
+        unset($n);
+
+        if ($feitas > 0) {
+            @file_put_contents($arquivo, json_encode(array_slice($falhas, -200, null, true)));
+        }
+    }
+
     /** Abre a página da matéria e lê a imagem de capa (og:image ou twitter:image). */
     private static function imagemDaPagina(string $url): ?string
     {
-        $html = self::baixar($url);
+        $html = self::baixarPagina($url);
         if ($html === null) {
             return null;
         }
         $html = substr($html, 0, 300000);
         $padroes = [
+            '/<link[^>]+rel=["\']image_src["\'][^>]*href=["\']([^"\']+)["\']/i',
             '/<meta[^>]+(?:property|name)=["\'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["\'][^>]*content=["\']([^"\']+)["\']/i',
             '/<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:property|name)=["\'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["\']/i',
         ];

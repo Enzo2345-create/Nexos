@@ -214,9 +214,6 @@
     try {
       const rows=await request(`${$("#painelResenhas").dataset.api}/reviews/${id}`);
       const panel=$("#painelResenhas"), me=Number(panel.dataset.userId), admin=panel.dataset.role==="administrador";
-<<<<<<< HEAD
-      $("#listaResenhas").innerHTML=rows.map(r=>`<article class="p-3 rounded border"><div class="d-flex justify-content-between gap-2"><strong><a href="${panel.dataset.profileUrl}/${r.id_usuario}">${escapeHTML(r.nome_pessoa)}</a></strong><span aria-label="Média ${Number(r.media).toFixed(1)} de 5">${"★".repeat(Math.round(r.media))}${"☆".repeat(5-Math.round(r.media))} <small>${Number(r.media).toFixed(1)} (${r.votos})</small></span></div><p class="mb-2 mt-2">${escapeHTML(r.texto)}</p><div class="d-flex align-items-center gap-2"><label class="small" for="nota-${r.id_resenha}">Sua nota:</label><select class="form-select form-select-sm" style="width:auto" id="nota-${r.id_resenha}" data-nota="${r.id_resenha}" aria-label="Avalie de 1 a 5 estrelas"><option value="">Escolha</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${n} estrela${n===1?"":"s"}</option>`).join("")}</select>${me===Number(r.id_usuario)||admin?`${me===Number(r.id_usuario)?`<button class="btn btn-sm btn-raizes-outline" data-editar-resenha="${r.id_resenha}" data-texto="${encodeURIComponent(r.texto)}">Editar</button>`:""}<button class="btn btn-sm btn-outline-danger" data-apagar-resenha="${r.id_resenha}">Excluir</button>`:""}</div></article>`).join("") || '<p class="small text-soft">Ainda não há resenhas para este artigo.</p>';
-=======
       rows.sort((a,b)=>{const ma=Number(a.id_usuario)===me, mb=Number(b.id_usuario)===me; if(ma!==mb) return ma?-1:1; return ma?String(b.data_post).localeCompare(String(a.data_post)):0;});
       $("#listaResenhas").innerHTML=rows.map(r=>`<article class="p-3 rounded border resenha-item" data-resenha-id="${r.id_resenha}"><div class="d-flex justify-content-between gap-2"><strong><a href="${panel.dataset.profileUrl}/${r.id_usuario}">${escapeHTML(r.nome_pessoa)}</a>${Number(r.id_usuario)===me?' <span class="resenha-sua">Sua resenha</span>':''}</strong><span aria-label="Média ${Number(r.media).toFixed(1)} de 5">${"★".repeat(Math.round(r.media))}${"☆".repeat(5-Math.round(r.media))} <small>${Number(r.media).toFixed(1)} (${r.votos})</small></span></div><p class="mb-2 mt-2">${escapeHTML(r.texto)}</p><div class="resenha-acoes"><label class="small" for="nota-${r.id_resenha}">Sua nota:</label><select class="form-select" id="nota-${r.id_resenha}" data-nota="${r.id_resenha}" aria-label="Avalie de 1 a 5 estrelas"><option value="">Escolha</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${n} estrela${n===1?"":"s"}</option>`).join("")}</select>${me===Number(r.id_usuario)||admin?`${me===Number(r.id_usuario)?`<button class="btn btn-resenha" data-editar-resenha="${r.id_resenha}" data-texto="${encodeURIComponent(r.texto)}">Editar</button>`:""}<button class="btn btn-resenha btn-resenha-perigo" data-apagar-resenha="${r.id_resenha}">Excluir</button>`:""}</div></article>`).join("") || '<p class="small text-soft">Ainda não há resenhas para este artigo.</p>';
       // mantém o filtro "Com resenha" em dia sem recarregar a página
@@ -227,15 +224,11 @@
         const nova = $(`#listaResenhas [data-resenha-id="${destaqueId}"]`);
         if (nova) { nova.classList.add("resenha-nova"); nova.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
       }
->>>>>>> 40e2372efdca65d9791e4e193345d5f9d97b22d6
     } catch(err) { $("#listaResenhas").innerHTML=`<p class="small text-soft">${escapeHTML(err.message)}</p>`; }
   }
   $("#listaResenhas")?.addEventListener("change", async e=>{const s=e.target.closest("[data-nota]");if(!s||!s.value)return;try{await request(`${$("#painelResenhas").dataset.api}/rate`,{csrf:$("#painelResenhas").dataset.csrf,review_id:s.dataset.nota,rating:s.value});aviso("Avaliação salva.");}catch(err){aviso(err.message);}});
   $("#listaResenhas")?.addEventListener("click",async e=>{const b=e.target.closest("[data-apagar-resenha]");if(!b||!confirm("Excluir esta resenha?"))return;try{await request(`${$("#painelResenhas").dataset.api}/removeReview/${b.dataset.apagarResenha}`,{csrf:$("#painelResenhas").dataset.csrf});carregarResenhas($("#resenhaArtigoId").value);}catch(err){aviso(err.message);}});
   $("#listaResenhas")?.addEventListener("click",async e=>{const b=e.target.closest("[data-editar-resenha]");if(!b)return;const text=prompt("Edite sua resenha:",decodeURIComponent(b.dataset.texto));if(text===null)return;try{await request(`${$("#painelResenhas").dataset.api}/updateReview/${b.dataset.editarResenha}`,{csrf:$("#painelResenhas").dataset.csrf,text});carregarResenhas($("#resenhaArtigoId").value);}catch(err){aviso(err.message);}});
-<<<<<<< HEAD
-  $("#formResenha")?.addEventListener("submit",async e=>{e.preventDefault();try{await request(`${$("#painelResenhas").dataset.api}/review`,Object.fromEntries(new FormData(e.currentTarget)));e.currentTarget.reset();carregarResenhas($("#resenhaArtigoId").value);aviso("Resenha publicada.");}catch(err){aviso(err.message);}});
-=======
   $("#formResenha")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = e.currentTarget; // guardado antes do await: depois dele o navegador zera e.currentTarget
@@ -263,7 +256,6 @@
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     $$(".destaque-carousel").forEach((c) => bootstrap.Carousel.getOrCreateInstance(c).pause());
   }
->>>>>>> 40e2372efdca65d9791e4e193345d5f9d97b22d6
 
   /* ---------- Desafio (quiz) ---------- */
   let PERGUNTAS = [];

@@ -36,7 +36,16 @@ class HomeController
         try {
             $dados['categorias'] = Conteudo::categorias();
             $dados['artigos'] = Conteudo::artigos();
-            $dados['noticiasDestaque'] = Conteudo::noticiasDestaque(2);
+            // Os dois destaques saem das notícias mais recentes COM foto; as que ainda não têm tentam pegar agora.
+            $pool = Conteudo::noticiasDestaque(8);
+            try {
+                FeedImporter::completarFotosNoticias($pool, 2, 4);
+            } catch (\Throwable $e) {
+                error_log('[nexos] fotos das notícias: ' . $e->getMessage());
+            }
+            $comFoto = array_values(array_filter($pool, static fn ($n) => !empty($n['imagem'])));
+            $semFoto = array_values(array_filter($pool, static fn ($n) => empty($n['imagem'])));
+            $dados['noticiasDestaque'] = array_slice(array_merge($comFoto, $semFoto), 0, 2);
             $dados['noticias'] = Conteudo::noticias(5, array_column($dados['noticiasDestaque'], 'id_noticia'));
         } catch (\PDOException $e) {
             error_log('[nexos] conteúdo: ' . $e->getMessage());

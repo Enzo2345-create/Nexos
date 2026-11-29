@@ -22,7 +22,7 @@ class HomeController
         $dados = [
             'categorias' => [],
             'artigos' => [],
-            'noticiaDestaque' => null,
+            'noticiasDestaque' => [],
             'noticias' => [],
             'conteudoErro' => '',
             'destaquesAlta' => [],
@@ -36,8 +36,8 @@ class HomeController
         try {
             $dados['categorias'] = Conteudo::categorias();
             $dados['artigos'] = Conteudo::artigos();
-            $dados['noticiaDestaque'] = Conteudo::noticiaDestaque();
-            $dados['noticias'] = Conteudo::noticias(4);
+            $dados['noticiasDestaque'] = Conteudo::noticiasDestaque(2);
+            $dados['noticias'] = Conteudo::noticias(5, array_column($dados['noticiasDestaque'], 'id_noticia'));
         } catch (\PDOException $e) {
             error_log('[nexos] conteúdo: ' . $e->getMessage());
             $dados['conteudoErro'] = 'Não foi possível carregar o conteúdo do banco. '

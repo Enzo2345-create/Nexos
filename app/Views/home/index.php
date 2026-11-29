@@ -309,23 +309,25 @@
           <h2 class="section-title">Notícias</h2>
           <a href="#noticias" class="link-more">Ver todas <i class="bi bi-arrow-right"></i></a>
         </div>
-        <?php if (!$noticiaDestaque && empty($noticias)): ?>
+        <?php if (empty($noticiasDestaque) && empty($noticias)): ?>
           <p class="text-soft">Ainda não há notícias publicadas.</p>
         <?php endif; ?>
         <div class="row g-4 g-lg-5">
-          <?php if ($noticiaDestaque): ?>
-            <div class="col-lg-6 reveal news-featured-wrap" data-search-content data-author="<?= e($noticiaDestaque['rotulo'] ?? '') ?>">
-              <a href="<?= e($noticiaDestaque['link'] ?: '#comunidade') ?>" class="news-featured"<?= $noticiaDestaque['link'] ? ' target="_blank" rel="noopener"' : '' ?>>
-                <?php if (!empty($noticiaDestaque['imagem'])): ?>
-                  <img src="<?= asset($noticiaDestaque['imagem']) ?>" alt="" loading="lazy" width="1024" height="768">
-                <?php endif; ?>
-                <div class="overlay"></div>
-                <div class="content">
-                  <span class="badge-cat <?= e($noticiaDestaque['classe_badge']) ?> align-self-start mb-3"><?= e($noticiaDestaque['rotulo']) ?></span>
-                  <h3><?= e($noticiaDestaque['titulo']) ?></h3>
-                  <p class="mb-0 opacity-75"><?= e($noticiaDestaque['resumo']) ?></p>
-                </div>
-              </a>
+          <?php if (!empty($noticiasDestaque)): ?>
+            <div class="col-lg-6 reveal news-featured-col">
+              <?php foreach ($noticiasDestaque as $d): ?>
+                <a href="<?= e($d['link'] ?: '#comunidade') ?>" class="news-featured" data-search-content data-author="<?= e($d['rotulo'] ?? '') ?>"<?= $d['link'] ? ' target="_blank" rel="noopener"' : '' ?>>
+                  <?php if (!empty($d['imagem'])): ?>
+                    <img src="<?= $imgUrl($d['imagem']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                  <?php endif; ?>
+                  <div class="overlay"></div>
+                  <div class="content">
+                    <span class="badge-cat <?= e($d['classe_badge']) ?> align-self-start mb-3"><?= e($d['rotulo']) ?></span>
+                    <h3><?= e($d['titulo']) ?></h3>
+                    <p class="mb-0 opacity-75"><?= e($d['resumo']) ?></p>
+                  </div>
+                </a>
+              <?php endforeach; ?>
             </div>
           <?php endif; ?>
           <div class="col-lg-6 reveal">

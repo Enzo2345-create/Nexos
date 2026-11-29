@@ -466,3 +466,11 @@ h1, h2, h3, h4, h5, .font-display {
   .destaque-media { min-height: 190px; border-right: 0; border-bottom: var(--rz-border); }
   .destaque-body { padding: 1.3rem; }
 }
+
+/* ---------- Notícias: dois destaques empilhados ---------- */
+.news-featured { background: repeating-linear-gradient(45deg, rgba(232, 176, 75, .14) 0 2px, transparent 2px 16px), var(--rz-maroon); }
+.news-featured-col { display: flex; flex-direction: column; gap: 1.75rem; }
+.news-featured-col .news-featured { flex: 1 1 0; min-height: 300px; }
+.news-featured-col .news-featured .content { height: 100%; min-height: 300px; padding: 1.5rem 1.75rem; }
+.news-featured-col .news-featured h3 { font-size: 1.45rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.news-featured-col .news-featured p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

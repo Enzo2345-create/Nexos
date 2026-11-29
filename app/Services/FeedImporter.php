@@ -59,8 +59,8 @@ class FeedImporter
             'artigo' => $pdo->prepare('SELECT 1 FROM artigo WHERE link = ? LIMIT 1'),
         ];
         $insereNoticia = $pdo->prepare(
-            'INSERT INTO noticia (rotulo, classe_badge, titulo, resumo, link, destaque, publicado, data_publicacao)
-             VALUES (?, ?, ?, ?, ?, 0, 1, ?)'
+            'INSERT INTO noticia (rotulo, classe_badge, titulo, resumo, imagem, link, destaque, publicado, data_publicacao)
+             VALUES (?, ?, ?, ?, ?, ?, 0, 1, ?)'
         );
         $insereArtigo = $pdo->prepare(
             'INSERT INTO artigo (id_categoria, titulo, resumo, conteudo, imagem, icone, link, fonte, publicado, data_publicacao)
@@ -69,6 +69,7 @@ class FeedImporter
         $atualizaImagem = $pdo->prepare('UPDATE artigo SET imagem = ? WHERE link = ? AND imagem IS NULL');
 
         $novos = ['noticia' => 0, 'artigo' => 0];
+        $paginasNoticia = 0; // quantas páginas de notícia já abertas para pegar a foto (poucas por rodada)
         $erros = [];
         $feedsInfo = [];
         $aceitas = [];
@@ -141,8 +142,12 @@ class FeedImporter
                 $dataSql = date('Y-m-d H:i:s', $data);
 
                 // O feed não trouxe foto: usa a imagem de capa da própria matéria (og:image)
-                if ($gravar && $tipo === 'artigo' && $item['imagem'] === null
-                    && microtime(true) - $inicio < (int) $config['tempo_max_segundos']) {
+                if ($gravar && $item['imagem'] === null
+                    && microtime(true) - $inicio < (int) $config['tempo_max_segundos']
+                    && ($tipo === 'artigo' || $paginasNoticia < 3)) {
+                    if ($tipo === 'noticia') {
+                        $paginasNoticia++;
+                    }
                     $item['imagem'] = self::imagemDaPagina($item['link']);
                 }
 
@@ -153,6 +158,7 @@ class FeedImporter
                             'badge-' . $slug,
                             self::cortar($titulo, 200),
                             self::cortar($resumo, 300),
+                            $item['imagem'],
                             mb_substr($item['link'], 0, 255),
                             $dataSql,
                         ]);
@@ -199,6 +205,23 @@ class FeedImporter
                 $img = self::imagemDaPagina($s['link']);
                 if ($img !== null) {
                     $salvaFoto->execute([$img, $s['id_artigo']]);
+                }
+            }
+        }
+
+        // Mesma rotina para notícias antigas sem foto (alimenta os cartões em destaque)
+        if ($gravar) {
+            $semFotoN = $pdo->query(
+                'SELECT id_noticia, link FROM noticia WHERE link IS NOT NULL AND imagem IS NULL ORDER BY RAND() LIMIT 3'
+            )->fetchAll();
+            $salvaFotoN = $pdo->prepare('UPDATE noticia SET imagem = ? WHERE id_noticia = ?');
+            foreach ($semFotoN as $s) {
+                if (microtime(true) - $inicio > (int) $config['tempo_max_segundos'] + 8) {
+                    break;
+                }
+                $img = self::imagemDaPagina($s['link']);
+                if ($img !== null) {
+                    $salvaFotoN->execute([$img, $s['id_noticia']]);
                 }
             }
         }

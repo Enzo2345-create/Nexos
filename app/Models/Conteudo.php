@@ -63,32 +63,38 @@ class Conteudo
         return array_merge($proprios, $externos);
     }
 
-    public static function noticiaDestaque(): ?array
-    {
-        $row = Database::connect()
-            ->query(
-                'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, imagem, link, data_publicacao
-                 FROM noticia
-                 WHERE publicado = 1 AND destaque = 1
-                 ORDER BY data_publicacao DESC
-                 LIMIT 1'
-            )
-            ->fetch();
-
-        return $row ?: null;
-    }
-
-    public static function noticias(int $limite = 4): array
+    /**
+     * Notícias da coluna da esquerda. As marcadas como destaque vêm primeiro; se faltar, completa com as
+     * mais recentes (dando preferência às que têm foto).
+     */
+    public static function noticiasDestaque(int $quantas = 2): array
     {
         $stmt = Database::connect()->prepare(
-            'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, link, data_publicacao
+            'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, imagem, link, data_publicacao
              FROM noticia
-             WHERE publicado = 1 AND destaque = 0
-             ORDER BY data_publicacao DESC
+             WHERE publicado = 1
+             ORDER BY destaque DESC, (imagem IS NOT NULL) DESC, data_publicacao DESC, id_noticia DESC
              LIMIT :limite'
         );
-        $stmt->bindValue(':limite', $limite, \PDO::PARAM_INT);
+        $stmt->bindValue(':limite', $quantas, \PDO::PARAM_INT);
         $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    /** @param int[] $excluirIds notícias que já aparecem em destaque */
+    public static function noticias(int $limite = 5, array $excluirIds = []): array
+    {
+        $excluirIds = array_values(array_map('intval', $excluirIds)) ?: [0];
+        $marcas = implode(',', array_fill(0, count($excluirIds), '?'));
+        $stmt = Database::connect()->prepare(
+            "SELECT id_noticia, rotulo, classe_badge, titulo, resumo, link, data_publicacao
+             FROM noticia
+             WHERE publicado = 1 AND id_noticia NOT IN ($marcas)
+             ORDER BY data_publicacao DESC, id_noticia DESC
+             LIMIT " . (int) $limite
+        );
+        $stmt->execute($excluirIds);
 
         return $stmt->fetchAll();
     }

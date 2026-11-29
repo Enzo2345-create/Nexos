@@ -97,14 +97,10 @@ WHERE NOT EXISTS (SELECT 1 FROM Artigo);
 
 INSERT INTO Noticia (rotulo, classe_badge, titulo, resumo, imagem, destaque, data_publicacao)
 SELECT * FROM (
-    SELECT 'Destaque' AS rotulo, 'badge-destaque' AS classe_badge,
-        'Plataforma Nexos é apresentada a estudantes do IF Baiano – Campus Guanambi' AS titulo,
-        'Projeto Integrador propõe fórum, artigos e gamificação para levar o debate étnico-racial ao dia a dia da escola.' AS resumo,
-        'assets/artigo-historia.jpg' AS imagem, 1 AS destaque, '2026-11-12 10:00:00' AS data_publicacao
-    UNION ALL SELECT 'Brasil', 'badge-historia',
-        'Novembro Negro: escolas promovem semana de debates sobre consciência negra',
-        'Atividades valorizam a história e a cultura afro-brasileira em diversas redes de ensino.',
-        NULL, 0, '2026-11-10 10:00:00'
+    SELECT 'Brasil' AS rotulo, 'badge-historia' AS classe_badge,
+        'Novembro Negro: escolas promovem semana de debates sobre consciência negra' AS titulo,
+        'Atividades valorizam a história e a cultura afro-brasileira em diversas redes de ensino.' AS resumo,
+        NULL AS imagem, 0 AS destaque, '2026-11-10 10:00:00' AS data_publicacao
     UNION ALL SELECT 'Educação', 'badge-educacao',
         'Escola Maria Felipa é referência em educação afro-brasileira',
         'Idealizada pela professora Bárbara Carine, é a primeira escola afro-brasileira registrada pelo MEC.',

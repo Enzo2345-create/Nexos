@@ -157,7 +157,7 @@
   });
   function filtrarArtigos() {
     const filter=$("#filtroArtigos .btn-chip.active")?.dataset.filter||"todos", q=$("#buscaArtigo")?.value.trim().toLocaleLowerCase('pt-BR')||"";
-    $$("#listaArtigos .artigo").forEach(card=>card.classList.toggle("d-none",(filter==="com-resenha"?Number(card.dataset.resenhas||0)<1:(filter!=="todos"&&card.dataset.cat!==filter))||!(`${card.textContent} ${card.dataset.author} ${card.dataset.search}`.toLocaleLowerCase('pt-BR').includes(q))));
+    $$("#listaArtigos .artigo").forEach(card=>card.classList.toggle("d-none",(filter!=="todos"&&card.dataset.cat!==filter)||!(`${card.textContent} ${card.dataset.author} ${card.dataset.search}`.toLocaleLowerCase('pt-BR').includes(q))));
     $$('[data-search-content]').forEach(card=>card.classList.toggle("d-none",!(`${card.textContent} ${card.dataset.author}`.toLocaleLowerCase('pt-BR').includes(q))));
   }
   $("#buscaArtigo")?.addEventListener("input", filtrarArtigos);
@@ -199,32 +199,39 @@
     bootstrap.Modal.getOrCreateInstance(modalEl).hide();
   });
 
-  async function carregarResenhas(id, destaqueId) {
+  async function carregarResenhas(id) {
     try {
       const rows=await request(`${$("#painelResenhas").dataset.api}/reviews/${id}`);
       const panel=$("#painelResenhas"), me=Number(panel.dataset.userId), admin=panel.dataset.role==="administrador";
-      $("#listaResenhas").innerHTML=rows.map(r=>`<article class="p-3 rounded border resenha-item" data-resenha-id="${r.id_resenha}"><div class="d-flex justify-content-between gap-2"><strong><a href="${panel.dataset.profileUrl}/${r.id_usuario}">${escapeHTML(r.nome_pessoa)}</a></strong><span aria-label="Média ${Number(r.media).toFixed(1)} de 5">${"★".repeat(Math.round(r.media))}${"☆".repeat(5-Math.round(r.media))} <small>${Number(r.media).toFixed(1)} (${r.votos})</small></span></div><p class="mb-2 mt-2">${escapeHTML(r.texto)}</p><div class="resenha-acoes"><label class="small" for="nota-${r.id_resenha}">Sua nota:</label><select class="form-select" id="nota-${r.id_resenha}" data-nota="${r.id_resenha}" aria-label="Avalie de 1 a 5 estrelas"><option value="">Escolha</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${n} estrela${n===1?"":"s"}</option>`).join("")}</select>${me===Number(r.id_usuario)||admin?`${me===Number(r.id_usuario)?`<button class="btn btn-resenha" data-editar-resenha="${r.id_resenha}" data-texto="${encodeURIComponent(r.texto)}">Editar</button>`:""}<button class="btn btn-resenha btn-resenha-perigo" data-apagar-resenha="${r.id_resenha}">Excluir</button>`:""}</div></article>`).join("") || '<p class="small text-soft">Ainda não há resenhas para este artigo.</p>';
-      // mantém o filtro "Com resenha" em dia sem recarregar a página
-      const cartao = $(`#listaArtigos [data-artigo="artigo-${id}"]`)?.closest(".artigo");
-      if (cartao) { cartao.dataset.resenhas = rows.length; filtrarArtigos(); }
-      // mostra a resenha recém-publicada logo abaixo do texto, com destaque
-      if (destaqueId) {
-        const nova = $(`#listaResenhas [data-resenha-id="${destaqueId}"]`);
-        if (nova) { nova.classList.add("resenha-nova"); nova.scrollIntoView({ behavior: "smooth", block: "center" }); }
-      }
+      $("#listaResenhas").innerHTML=rows.map(r=>`<article class="p-3 rounded border"><div class="d-flex justify-content-between gap-2"><strong><a href="${panel.dataset.profileUrl}/${r.id_usuario}">${escapeHTML(r.nome_pessoa)}</a></strong><span aria-label="Média ${Number(r.media).toFixed(1)} de 5">${"★".repeat(Math.round(r.media))}${"☆".repeat(5-Math.round(r.media))} <small>${Number(r.media).toFixed(1)} (${r.votos})</small></span></div><p class="mb-2 mt-2">${escapeHTML(r.texto)}</p><div class="d-flex align-items-center gap-2"><label class="small" for="nota-${r.id_resenha}">Sua nota:</label><select class="form-select form-select-sm" style="width:auto" id="nota-${r.id_resenha}" data-nota="${r.id_resenha}" aria-label="Avalie de 1 a 5 estrelas"><option value="">Escolha</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${n} estrela${n===1?"":"s"}</option>`).join("")}</select>${me===Number(r.id_usuario)||admin?`${me===Number(r.id_usuario)?`<button class="btn btn-sm btn-raizes-outline" data-editar-resenha="${r.id_resenha}" data-texto="${encodeURIComponent(r.texto)}">Editar</button>`:""}<button class="btn btn-sm btn-outline-danger" data-apagar-resenha="${r.id_resenha}">Excluir</button>`:""}</div></article>`).join("") || '<p class="small text-soft">Ainda não há resenhas para este artigo.</p>';
     } catch(err) { $("#listaResenhas").innerHTML=`<p class="small text-soft">${escapeHTML(err.message)}</p>`; }
   }
   $("#listaResenhas")?.addEventListener("change", async e=>{const s=e.target.closest("[data-nota]");if(!s||!s.value)return;try{await request(`${$("#painelResenhas").dataset.api}/rate`,{csrf:$("#painelResenhas").dataset.csrf,review_id:s.dataset.nota,rating:s.value});aviso("Avaliação salva.");}catch(err){aviso(err.message);}});
   $("#listaResenhas")?.addEventListener("click",async e=>{const b=e.target.closest("[data-apagar-resenha]");if(!b||!confirm("Excluir esta resenha?"))return;try{await request(`${$("#painelResenhas").dataset.api}/removeReview/${b.dataset.apagarResenha}`,{csrf:$("#painelResenhas").dataset.csrf});carregarResenhas($("#resenhaArtigoId").value);}catch(err){aviso(err.message);}});
   $("#listaResenhas")?.addEventListener("click",async e=>{const b=e.target.closest("[data-editar-resenha]");if(!b)return;const text=prompt("Edite sua resenha:",decodeURIComponent(b.dataset.texto));if(text===null)return;try{await request(`${$("#painelResenhas").dataset.api}/updateReview/${b.dataset.editarResenha}`,{csrf:$("#painelResenhas").dataset.csrf,text});carregarResenhas($("#resenhaArtigoId").value);}catch(err){aviso(err.message);}});
-  $("#formResenha")?.addEventListener("submit",async e=>{e.preventDefault();try{const nova=await request(`${$("#painelResenhas").dataset.api}/review`,Object.fromEntries(new FormData(e.currentTarget)));const idArtigo=$("#resenhaArtigoId").value;e.currentTarget.reset();$("#resenhaArtigoId").value=idArtigo;await carregarResenhas(idArtigo,nova.id);aviso("Resenha publicada.");}catch(err){aviso(err.message);}});
+  $("#formResenha")?.addEventListener("submit",async e=>{e.preventDefault();try{await request(`${$("#painelResenhas").dataset.api}/review`,Object.fromEntries(new FormData(e.currentTarget)));e.currentTarget.reset();carregarResenhas($("#resenhaArtigoId").value);aviso("Resenha publicada.");}catch(err){aviso(err.message);}});
 
   /* ---------- Desafio (quiz) ---------- */
   let PERGUNTAS = [];
   let atual = 0;
 
   async function carregarQuiz(){
-    try { PERGUNTAS=await request(api+"/quiz"); if(!PERGUNTAS.length){$("#quizPergunta").textContent="Novas perguntas em breve.";$("#quizOpcoes").innerHTML="";return;} atual=0;renderPergunta(); }
+    try {
+      const resposta = await request(api + "/quiz");
+      // O servidor envia {date, questions, ...}; aceitar também uma lista mantém
+      // compatibilidade com versões antigas da rota.
+      PERGUNTAS = Array.isArray(resposta) ? resposta : (resposta.questions || []);
+      if (!PERGUNTAS.length) {
+        $("#quizContador").textContent = "Quiz do dia";
+        $("#quizBarra").style.width = "0%";
+        $("#quizPergunta").textContent = "Nenhuma pergunta disponível hoje. Confira se as migrações do quiz foram aplicadas.";
+        $("#quizOpcoes").innerHTML = "";
+        $("#quizProxima").classList.add("d-none");
+        return;
+      }
+      atual = 0;
+      renderPergunta();
+    }
     catch(err){$("#quizPergunta").textContent="O questionário está indisponível.";$("#quizFeedback").textContent=err.message;}
   }
 

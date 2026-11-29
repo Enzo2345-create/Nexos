@@ -17,7 +17,7 @@ class Conteudo
      * Artigos externos mais recentes (com link) e, como reserva, os artigos fixos da equipe (sem link).
      * Quando já há externos suficientes (config 'ocultar_fixos_com_externos'), os fixos não aparecem.
      */
-    public static function artigos(int $limiteExternos = 12): array
+    public static function artigos(int $limiteExternos = 6): array
     {
         $config = require __DIR__ . '/../../config/feeds.php';
         $minimo = (int) ($config['ocultar_fixos_com_externos'] ?? 0);
@@ -25,7 +25,6 @@ class Conteudo
         $pdo = Database::connect();
         $base = 'SELECT a.id_artigo, a.titulo, a.resumo, a.conteudo, a.imagem, a.imagem_alt, a.icone,
                         a.link, a.fonte, c.slug, c.nome AS categoria,
-                        (SELECT COUNT(*) FROM Resenha rc WHERE rc.id_artigo = a.id_artigo AND rc.publicado = 1) AS resenhas,
                         COALESCE(p.nome_pessoa, a.fonte, \'Equipe Nexos\') AS autor
                  FROM artigo a
                  INNER JOIN categoria c ON c.id_categoria = a.id_categoria
@@ -36,31 +35,9 @@ class Conteudo
         $stmt = $pdo->prepare(
             $base . 'AND a.link IS NOT NULL ORDER BY a.data_publicacao DESC, a.id_artigo DESC LIMIT :limite'
         );
-        $stmt->bindValue(':limite', 80, \PDO::PARAM_INT);
+        $stmt->bindValue(':limite', $limiteExternos, \PDO::PARAM_INT);
         $stmt->execute();
-        $todos = $stmt->fetchAll();
-
-        // Alterna entre as fontes (uma de cada vez) para a lista não ficar só com o site que publica mais.
-        $porFonte = [];
-        foreach ($todos as $r) {
-            $porFonte[(string) $r['fonte']][] = $r;
-        }
-        $externos = [];
-        while (count($externos) < $limiteExternos) {
-            $adicionou = false;
-            foreach (array_keys($porFonte) as $fonte) {
-                if (count($externos) >= $limiteExternos) {
-                    break;
-                }
-                if ($porFonte[$fonte]) {
-                    $externos[] = array_shift($porFonte[$fonte]);
-                    $adicionou = true;
-                }
-            }
-            if (!$adicionou) {
-                break;
-            }
-        }
+        $externos = $stmt->fetchAll();
 
         // Artigos externos que já receberam resenhas continuam na lista, mesmo quando saem dos mais recentes.
         $ids = array_column($externos, 'id_artigo');

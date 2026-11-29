@@ -10,7 +10,7 @@ class AdminController
         $this->guard(); $db=Database::connect();
         $articles=$db->query('SELECT a.*,c.nome AS categoria FROM Artigo a JOIN Categoria c USING(id_categoria) ORDER BY a.data_publicacao DESC')->fetchAll();
         $news=$db->query('SELECT * FROM Noticia ORDER BY data_publicacao DESC')->fetchAll();
-        $quizzes=$db->query('SELECT * FROM Quiz ORDER BY id_quiz')->fetchAll();
+        $quizzes=$db->query('SELECT * FROM Quiz ORDER BY publicado ASC, data_geracao DESC, id_quiz DESC')->fetchAll();
         $categories=$db->query('SELECT id_categoria,nome FROM Categoria ORDER BY nome')->fetchAll();
         $csrf=$this->csrfToken();
         $render=static function($file,$data){extract($data);ob_start();require $file;return ob_get_clean();};

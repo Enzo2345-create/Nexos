@@ -10,6 +10,7 @@ NEXOS — instalação local com XAMPP
    - database/inativar_contas.sql (uma vez, depois de requisitos.sql)
    - database/quiz_diario.sql (uma vez, depois de inativar_contas.sql)
    - database/quiz_banco_avancado.sql (uma vez, depois de quiz_diario.sql)
+   - database/quiz_ia.sql (uma vez, depois de quiz_banco_avancado.sql, para geração por IA)
 4. Confira config/database.php. O padrão usa MySQL local, usuário root e senha vazia.
 5. Abra http://localhost/nexos/.
 6. Crie uma conta de professor e execute database/promover_administrador.sql após trocar o e-mail de exemplo. Acesse novamente para ver “Gestão de conteúdo”.
@@ -39,4 +40,7 @@ questão.
 Para usar o servidor PHP embutido, a partir desta pasta:
 php -S localhost:8000 -t public public/router.php
 e acesse http://localhost:8000/.
+
+Para configurar a geração diária local e gratuita de perguntas com IA no Windows/XAMPP,
+consulte GUIA_QUIZ_IA.txt. Por padrão, as perguntas geradas ficam como rascunhos para revisão.
 

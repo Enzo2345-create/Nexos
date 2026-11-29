@@ -74,14 +74,9 @@ class FeedImporter
         $aceitas = [];
         $vistos = [];
 
-        // Embaralha as fontes: com muitas fontes e tempo limite, assim todas têm vez ao longo do dia.
-        $listaFeeds = $config['feeds'];
-        shuffle($listaFeeds);
-
-        foreach ($listaFeeds as $feed) {
+        foreach ($config['feeds'] as $feed) {
             $tipo = ($feed['tipo'] ?? 'noticia') === 'artigo' ? 'artigo' : 'noticia';
             $limite = (int) $config['por_execucao'][$tipo];
-            $limiteFeed = (int) ($config['por_feed'][$tipo] ?? $limite);
 
             $feedsInfo[] = ['url' => $feed['url'], 'lidos' => 0, 'aceitos' => 0];
             $idx = count($feedsInfo) - 1;
@@ -103,7 +98,7 @@ class FeedImporter
             $limiteData = time() - ((int) $config['max_dias'][$tipo]) * 86400;
 
             foreach (self::lerItens($corpo) as $item) {
-                if ($novos[$tipo] >= $limite || $feedsInfo[$idx]['aceitos'] >= $limiteFeed) {
+                if ($novos[$tipo] >= $limite) {
                     break;
                 }
                 $feedsInfo[$idx]['lidos']++;
@@ -437,10 +432,10 @@ class FeedImporter
         if (preg_match('/indigen|quilomb|funai/', $texto)) {
             return 'indigena';
         }
-        if (preg_match('/xenofob|xenophob|imigrant|immigra|inmigra|refugiad|refugee|migrant/', $texto)) {
+        if (preg_match('/xenofob|imigrant|refugiad|migrant/', $texto)) {
             return 'imigracao';
         }
-        if (preg_match('/escola|educacao|ensino|professor|estudante|10\.639|11\.645|school|education|teacher|student|educacion/', $texto)) {
+        if (preg_match('/escola|educacao|ensino|professor|estudante|10\.639|11\.645/', $texto)) {
             return 'educacao';
         }
 

@@ -271,9 +271,9 @@
                   <p><?= e($a['resumo']) ?></p>
                   <?php if (!empty($a['link'])): ?>
                     <p class="small text-soft mb-2">Fonte: <?= e($a['fonte']) ?></p>
-                    <div class="d-flex flex-wrap gap-2 align-items-center">
-                      <button class="btn-read" data-artigo="artigo-<?= (int) $a['id_artigo'] ?>" data-artigo-id="<?= (int)$a['id_artigo'] ?>">Resenhas <i class="bi bi-chat-square-text"></i></button>
+                    <div class="d-flex flex-column align-items-start gap-2">
                       <a class="btn-read" style="text-decoration:none" href="<?= e($a['link']) ?>" target="_blank" rel="noopener noreferrer">Ler em <?= e($a['fonte']) ?> <i class="bi bi-box-arrow-up-right"></i></a>
+                      <button class="btn-read btn-read-resenhas" data-artigo="artigo-<?= (int) $a['id_artigo'] ?>" data-artigo-id="<?= (int)$a['id_artigo'] ?>"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Resenhas</button>
                     </div>
                   <?php else: ?>
                     <button class="btn-read" data-artigo="artigo-<?= (int) $a['id_artigo'] ?>" data-artigo-id="<?= (int)$a['id_artigo'] ?>">Ler artigo <i class="bi bi-arrow-right"></i></button>

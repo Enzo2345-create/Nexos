@@ -265,11 +265,16 @@ h1, h2, h3, h4, h5, .font-display {
   font-size: .78rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--rz-ink);
 }
 .btn-read:hover { color: var(--rz-rust); }
+.btn-read-resenhas {
+  margin-top: 0; padding: .45rem .75rem; border: 1px solid var(--rz-orange); color: var(--rz-orange);
+  letter-spacing: .12em; transition: background-color .15s ease, color .15s ease;
+}
+.btn-read-resenhas:hover { background: var(--rz-orange); color: var(--rz-cream); }
 
 /* Rótulos de categoria */
 .badge-cat { font-size: .72rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--rz-rust); }
 .badge-historia { color: var(--rz-rust); }
-.badge-indigena { color: var(--rz-green); }
+.badge-indigena { color: var(--rz-orange); }
 .badge-educacao { color: var(--rz-orange); }
 .badge-imigracao { color: var(--rz-maroon); }
 .badge-destaque { background: var(--rz-gold); color: var(--rz-ink); padding: .35rem .8rem; }

@@ -65,7 +65,7 @@ $cores = ['av-1', 'av-2', 'av-3', 'av-4'];
               <article class="card-raizes team-card h-100">
                 <div class="team-photo <?= e($cores[$i % 4]) ?>">
                   <?php if (!empty($p['foto'])): ?>
-                    <img src="<?= asset($p['foto']) ?>" alt="Foto de <?= e($p['nome']) ?>">
+                    <img src="<?= asset($p['foto']) ?>" alt="Foto de <?= e($p['nome']) ?>" style="object-position: <?= e($p['pos'] ?? '50% 25%') ?>">
                   <?php else: ?>
                     <span aria-hidden="true"><?= e($iniciais($p['nome'])) ?></span>
                   <?php endif; ?>

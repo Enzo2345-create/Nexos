@@ -232,15 +232,15 @@ class CommunityController
             $missing = 10 - $existing;
             $selectAvailable = static function () use ($db, $today): array {
                 $stmt = $db->prepare(
-                    'SELECT q.id_quiz,q.pergunta,q.opcao_a,q.opcao_b,q.opcao_c,q.opcao_d,q.correta,q.fonte,q.data_geracao
+                    'SELECT q.id_quiz,q.pergunta,q.opcao_a,q.opcao_b,q.opcao_c,q.opcao_d,q.correta,q.fonte
                      FROM Quiz q
                      LEFT JOIN QuizUso u ON u.id_quiz=q.id_quiz
                      WHERE q.publicado=1 AND q.fonte IS NOT NULL AND q.fonte<>\'\'
                        AND u.id_quiz IS NULL
                        AND NOT EXISTS (SELECT 1 FROM QuizDiario d WHERE d.data_quiz=? AND d.id_quiz=q.id_quiz)
-                     ORDER BY CASE WHEN q.data_geracao=? THEN 0 ELSE 1 END, RAND()'
+                     ORDER BY RAND()'
                 );
-                $stmt->execute([$today, $today]);
+                $stmt->execute([$today]);
                 return $stmt->fetchAll();
             };
             $available = $selectAvailable();
@@ -259,7 +259,7 @@ class CommunityController
                  VALUES(?,?,?,?,?,?,?,?,?,?)'
             );
             $markUsed = $db->prepare('INSERT INTO QuizUso(id_quiz,data_uso) VALUES(?,?) ON DUPLICATE KEY UPDATE data_uso=VALUES(data_uso)');
-            foreach (array_slice($available, 0, $missing) as $offset => $q) {
+            foreach ($this->chooseDiverseQuizQuestions($available, $missing) as $offset => $q) {
                 $order = $existing + $offset + 1;
                 $insertDaily->execute([$today,(int)$q['id_quiz'],$order,$q['pergunta'],$q['opcao_a'],$q['opcao_b'],$q['opcao_c'],$q['opcao_d'],(int)$q['correta'],$q['fonte']]);
                 $markUsed->execute([(int)$q['id_quiz'],$today]);
@@ -269,6 +269,35 @@ class CommunityController
             if ($db->inTransaction()) $db->rollBack();
             throw $e;
         }
+    }
+
+    /** Separa as perguntas por assunto e intercala os grupos para variar o quiz do dia. */
+    private function chooseDiverseQuizQuestions(array $questions, int $limit): array
+    {
+        $groups = [];
+        foreach ($questions as $question) {
+            $text = mb_strtolower($question['pergunta'], 'UTF-8');
+            $text = strtr($text, ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ç'=>'c']);
+            if (preg_match('/indigen|povos originarios|lei 11.?645|terra tradicional/', $text)) $theme = 'povos indígenas';
+            elseif (preg_match('/quilomb|palmares|comunidade remanescente/', $text)) $theme = 'quilombos';
+            elseif (preg_match('/ibge|censo|autodeclar|cor ou raca|categorias.*raca/', $text)) $theme = 'identidade e dados';
+            elseif (preg_match('/escrav|abol|lei aurea|ventre livre|sexagen|males|chibata|valongo/', $text)) $theme = 'história e resistência';
+            elseif (preg_match('/capoeira|samba|baiana|patrimonio|cultura|celebrac|saberes/', $text)) $theme = 'cultura e patrimônio';
+            elseif (preg_match('/lei|constituicao|estatuto|cota|racismo|discrimin|acao afirmativa|politica publica|curriculo|ensino/', $text)) $theme = 'direitos e educação';
+            else $theme = 'diversidade e sociedade';
+            $groups[$theme][] = $question;
+        }
+
+        // A ordem dos grupos acompanha o sorteio aleatório da consulta ao banco.
+        $selected = [];
+        while (count($selected) < $limit && $groups) {
+            foreach (array_keys($groups) as $theme) {
+                if (isset($groups[$theme][0])) $selected[] = array_shift($groups[$theme]);
+                if (!$groups[$theme]) unset($groups[$theme]);
+                if (count($selected) >= $limit) break;
+            }
+        }
+        return $selected;
     }
 
     private function user(): array { if (session_status()===PHP_SESSION_NONE) session_start(); if (empty($_SESSION['user']['id'])) $this->json(['error'=>'Entre na sua conta para continuar.'],401); return $_SESSION['user']; }

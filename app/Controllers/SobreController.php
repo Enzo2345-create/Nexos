@@ -14,7 +14,7 @@ class SobreController
             ['nome' => 'Artur Rebouças Lima Costa',  'funcao' => 'Integrante da equipe', 'bio' => '', 'foto' => 'assets/equipe/artur.jpg', 'pos' => '50% 18%'],
             ['nome' => 'Enzo Vinícius da Cruz Chaves', 'funcao' => 'Integrante da equipe', 'bio' => '', 'foto' => 'assets/equipe/enzo.jpg', 'pos' => '35% 50%'],
             ['nome' => 'Gustavo Ribeiro Neves',       'funcao' => 'Integrante da equipe', 'bio' => '', 'foto' => 'assets/equipe/gustavo.jpg', 'pos' => '50% 5%'],
-            ['nome' => 'Jan Pedro Souza Caires',      'funcao' => 'Integrante da equipe', 'bio' => '', 'foto' => 'assets/equipe/jan-pedro.jpg', 'pos' => '50% 39%'],
+            ['nome' => 'Jan Pedro Souza Caires',      'funcao' => 'Integrante da equipe', 'bio' => '', 'foto' => 'assets/equipe/jan-pedro.jpg', 'pos' => '50% 50%'],
         ];
         $orientadores = [
             'Prof. Cleiton de Miranda Brito',

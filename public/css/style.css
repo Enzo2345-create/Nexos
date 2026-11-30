@@ -222,9 +222,10 @@ h1, h2, h3, h4, h5, .font-display {
   overflow: hidden; white-space: nowrap; padding: .9rem 0;
 }
 .marquee-track { display: inline-flex; animation: marquee 38s linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
 .marquee-track span { font-family: var(--rz-font-display); font-size: 1.35rem; text-transform: uppercase; letter-spacing: .02em; padding: 0 1.6rem; }
 .marquee-track span.star { color: var(--rz-gold); padding: 0; }
-@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes marquee { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 
 /* ---------- Como funciona ---------- */
 .pillars { border: var(--rz-border); background: var(--rz-paper); }
@@ -385,7 +386,7 @@ h1, h2, h3, h4, h5, .font-display {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
-  .marquee-track { animation: none; }
+  .marquee-track { animation-duration: 90s; } /* o letreiro continua, só mais devagar */
 }
 
 /* ---------- Responsivo ---------- */

@@ -12,7 +12,48 @@ class Auth
         return (bool) $stmt->fetchColumn();
     }
 
-    public static function createUser(array $data): int
+    // ---------------------------------------------------------------- códigos de administrador
+
+    /** Cria a tabela dos códigos (só guarda o hash SHA-256: o código em si nunca fica salvo). */
+    public static function ensureAdminCodeTable(): void
+    {
+        Database::connect()->exec(
+            'CREATE TABLE IF NOT EXISTS CodigoAdministrador (
+                id_codigo INT AUTO_INCREMENT PRIMARY KEY,
+                codigo_hash CHAR(64) NOT NULL UNIQUE,
+                usado_por INT NULL,
+                usado_em DATETIME NULL,
+                criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT fk_codigo_admin_pessoa FOREIGN KEY (usado_por) REFERENCES pessoa(id_pessoa) ON DELETE SET NULL
+            ) CHARACTER SET utf8mb4'
+        );
+    }
+
+    /** Deixa o código em letras maiúsculas e números, sem hífens ou espaços. */
+    public static function normalizeAdminCode(string $code): string
+    {
+        return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code));
+    }
+
+    public static function hashAdminCode(string $normalizedCode): string
+    {
+        return hash('sha256', $normalizedCode);
+    }
+
+    /** O código existe e ainda não foi usado? */
+    public static function adminCodeAvailable(string $hash): bool
+    {
+        $stmt = Database::connect()->prepare('SELECT 1 FROM CodigoAdministrador WHERE codigo_hash = ? AND usado_por IS NULL LIMIT 1');
+        $stmt->execute([$hash]);
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /**
+     * Cria a conta. Com $adminCodeHash, a conta já nasce administradora: o código é consumido na mesma transação
+     * (se outra pessoa usou o código no mesmo instante, nada é criado e lança DomainException).
+     */
+    public static function createUser(array $data, ?string $adminCodeHash = null): int
     {
         $db = Database::connect();
         $db->beginTransaction();
@@ -34,6 +75,16 @@ class Auth
 
             $stmt = $db->prepare('INSERT INTO usuario (id_pessoa) VALUES (?)');
             $stmt->execute([$id]);
+
+            if ($adminCodeHash !== null) {
+                $stmt = $db->prepare('UPDATE CodigoAdministrador SET usado_por = ?, usado_em = NOW() WHERE codigo_hash = ? AND usado_por IS NULL');
+                $stmt->execute([$id, $adminCodeHash]);
+                if ($stmt->rowCount() !== 1) {
+                    throw new \DomainException('codigo_admin_invalido');
+                }
+                $stmt = $db->prepare('INSERT INTO administrador (id_pessoa, cargo, salario) VALUES (?, ?, 0.00)');
+                $stmt->execute([$id, 'Administrador da plataforma']);
+            }
             $db->commit();
 
             return $id;

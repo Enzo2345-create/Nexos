@@ -212,7 +212,7 @@ class CommunityController
         if (!$article || mb_strlen($text)<20 || mb_strlen($text)>5000) $this->json(['error'=>'A resenha deve ter entre 20 e 5000 caracteres.'],422);
         $db=Database::connect(); $s=$db->prepare('INSERT INTO Resenha(id_artigo,autor,texto,avaliacao,id_usuario) SELECT id_artigo,?,?,0,? FROM Artigo WHERE id_artigo=? AND publicado=1'); $s->execute([$u['name'],$text,$u['id'],$article]);
         if (!$s->rowCount()) $this->json(['error'=>'Artigo não encontrado.'],404);
-        $this->json(['ok'=>true],201);
+        $this->json(['ok'=>true,'id'=>(int)$db->lastInsertId()],201);
     }
 
     public function updateReview(string $id=''): void

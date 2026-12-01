@@ -278,7 +278,7 @@
     bootstrap.Modal.getOrCreateInstance(modalEl).hide();
   });
 
-  async function carregarResenhas(id) {
+  async function carregarResenhas(id, destaqueId = null) {
     try {
       const rows=await request(`${$("#painelResenhas").dataset.api}/reviews/${id}`);
       const panel=$("#painelResenhas"), me=Number(panel.dataset.userId), admin=panel.dataset.role==="administrador";

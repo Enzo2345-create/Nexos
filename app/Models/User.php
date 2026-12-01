@@ -18,6 +18,7 @@ class User
                     u.foto_de_perfil
                  FROM usuario u
                  INNER JOIN pessoa p ON p.id_pessoa = u.id_pessoa AND p.ativo=1
+                 WHERE NOT EXISTS (SELECT 1 FROM Administrador a WHERE a.id_pessoa=p.id_pessoa)
                  ORDER BY p.nome_pessoa'
             )
             ->fetchAll();

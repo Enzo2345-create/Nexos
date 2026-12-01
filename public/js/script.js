@@ -94,7 +94,7 @@
     $("#listaTopicos").innerHTML = lista.map((t, i) => {
       return `
         <div class="topic">
-          <div class="avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(t.autor))}</div>
+          ${t.foto ? `<img class="avatar avatar-photo" src="${escapeHTML(t.foto)}" alt="Foto de perfil de ${escapeHTML(t.autor)}">` : `<div class="avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(t.autor))}</div>`}
           <div class="flex-grow-1">
             <span class="badge-cat badge-${t.cat}">${CATEGORIAS[t.cat]}</span>
             <h4 class="mt-2">${escapeHTML(t.titulo)}</h4>
@@ -211,7 +211,7 @@
     request(api + "/ranking").then(pessoas => { $("#ranking").innerHTML = pessoas.map((p, i) => `
       <div class="rank-item ${p.eu ? "fw-semibold" : ""}">
         <span class="rank-pos">${i + 1}</span>
-        <div class="avatar av-${(i % 4) + 1}" style="flex-basis:36px;width:36px;height:36px;font-size:.8rem">${escapeHTML(iniciais(p.nome_pessoa))}</div>
+        ${p.foto ? `<img class="avatar rank-avatar avatar-photo" src="${escapeHTML(p.foto)}" alt="Foto de perfil de ${escapeHTML(p.nome_pessoa)}">` : `<div class="avatar rank-avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(p.nome_pessoa))}</div>`}
         <span class="flex-grow-1 small">${escapeHTML(p.nome_pessoa)}</span>
         <span class="points-pill">${p.pontos}</span>
       </div>`).join("") || '<p class="text-soft small">Participe para aparecer no ranking semanal.</p>'; }).catch(()=>{});

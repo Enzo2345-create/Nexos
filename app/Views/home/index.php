@@ -41,7 +41,7 @@
                 <div class="fw-semibold mb-2">Sua conta</div>
                 <div class="small text-soft mb-2">@<?= e($_SESSION['user']['username'] ?? '') ?></div>
                 <a class="btn btn-raizes-outline btn-sm w-100 mb-2" href="<?= url('auth/profile') ?>"><i class="bi bi-person me-1"></i>Ver e editar perfil</a>
-                <?php if (($_SESSION['user']['role'] ?? '') === 'administrador'): ?><a class="btn btn-raizes btn-sm w-100 mb-2" href="<?= url('admin/index') ?>"><i class="bi bi-gear me-1"></i>Gestão de conteúdo</a><?php endif; ?>
+                <?php if (($_SESSION['user']['role'] ?? '') === 'administrador'): ?><a class="btn btn-raizes btn-sm w-100 mb-2" href="<?= url('admin/index') ?>"><i class="bi bi-gear me-1"></i>Gestão de conteúdo</a><a class="btn btn-raizes-outline btn-sm w-100 mb-2" href="<?= url('user/index') ?>"><i class="bi bi-people me-1"></i>Gerenciar usuários</a><?php endif; ?>
                 <?php if (!empty($_SESSION['photo_error'])): ?>
                   <div class="alert alert-danger py-2 small" role="alert"><?= e($_SESSION['photo_error']) ?></div>
                   <?php unset($_SESSION['photo_error']); ?>

@@ -36,17 +36,45 @@ class HomeController
         try {
             $dados['categorias'] = Conteudo::categorias();
             $dados['artigos'] = Conteudo::artigos();
-            // Os dois destaques saem das notícias mais recentes COM foto; as que ainda não têm tentam pegar agora.
-            $pool = Conteudo::noticiasDestaque(8);
+            // Só entram em destaque notícias COM foto que abre de verdade (as sem foto vão para a lista ao lado).
             try {
-                FeedImporter::completarFotosNoticias($pool, 2, 4);
+                FeedImporter::limparImagensGenericas(); // logotipos repetidos não valem como foto
+            } catch (\Throwable $e) {
+                error_log('[nexos] limpeza de imagens: ' . $e->getMessage());
+            }
+            $pool = Conteudo::noticiasDestaque(24);
+            try {
+                FeedImporter::completarFotosNoticias($pool, 4, 10);
             } catch (\Throwable $e) {
                 error_log('[nexos] fotos das notícias: ' . $e->getMessage());
             }
+            // Quatro destaques, todos com foto e no máximo 2 do mesmo veículo (se faltar, completa sem esse limite).
             $comFoto = array_values(array_filter($pool, static fn ($n) => !empty($n['imagem'])));
-            $semFoto = array_values(array_filter($pool, static fn ($n) => empty($n['imagem'])));
-            $dados['noticiasDestaque'] = array_slice(array_merge($comFoto, $semFoto), 0, 2);
-            $dados['noticias'] = Conteudo::noticias(5, array_column($dados['noticiasDestaque'], 'id_noticia'));
+            $escolhidas = [];
+            $porVeiculo = [];
+            foreach ($comFoto as $n) {
+                if (count($escolhidas) >= 4) {
+                    break;
+                }
+                if (($porVeiculo[$n['rotulo']] ?? 0) >= 2) {
+                    continue;
+                }
+                $escolhidas[] = $n;
+                $porVeiculo[$n['rotulo']] = ($porVeiculo[$n['rotulo']] ?? 0) + 1;
+            }
+            foreach ($comFoto as $n) {
+                if (count($escolhidas) >= 4) {
+                    break;
+                }
+                if (!in_array($n['id_noticia'], array_column($escolhidas, 'id_noticia'))) {
+                    $escolhidas[] = $n;
+                }
+            }
+            $dados['noticiasDestaque'] = $escolhidas;
+            $dados['noticias'] = Conteudo::noticias(
+                6 + (4 - count($dados['noticiasDestaque'])),
+                array_column($dados['noticiasDestaque'], 'id_noticia')
+            );
         } catch (\PDOException $e) {
             error_log('[nexos] conteúdo: ' . $e->getMessage());
             $dados['conteudoErro'] = 'Não foi possível carregar o conteúdo do banco. '

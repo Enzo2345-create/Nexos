@@ -35,9 +35,31 @@ class Conteudo
         $stmt = $pdo->prepare(
             $base . 'AND a.link IS NOT NULL ORDER BY a.data_publicacao DESC, a.id_artigo DESC LIMIT :limite'
         );
-        $stmt->bindValue(':limite', $limiteExternos, \PDO::PARAM_INT);
+        $stmt->bindValue(':limite', 80, \PDO::PARAM_INT);
         $stmt->execute();
-        $externos = $stmt->fetchAll();
+        $todos = $stmt->fetchAll();
+
+        // Alterna entre as fontes (uma de cada vez) para a lista não ficar só com o site que publica mais.
+        $porFonte = [];
+        foreach ($todos as $r) {
+            $porFonte[(string) $r['fonte']][] = $r;
+        }
+        $externos = [];
+        while (count($externos) < $limiteExternos) {
+            $adicionou = false;
+            foreach (array_keys($porFonte) as $fonte) {
+                if (count($externos) >= $limiteExternos) {
+                    break;
+                }
+                if ($porFonte[$fonte]) {
+                    $externos[] = array_shift($porFonte[$fonte]);
+                    $adicionou = true;
+                }
+            }
+            if (!$adicionou) {
+                break;
+            }
+        }
 
         // Artigos externos que já receberam resenhas continuam na lista, mesmo quando saem dos mais recentes.
         $ids = array_column($externos, 'id_artigo');
@@ -63,27 +85,52 @@ class Conteudo
         return array_merge($proprios, $externos);
     }
 
+    /** Prioridade de cada fonte (3 = maior peso), lida de config/feeds.php pelo nome da fonte. */
+    private static function prioridades(): array
+    {
+        static $mapa = null;
+        if ($mapa === null) {
+            $mapa = [];
+            $cfg = @include __DIR__ . '/../../config/feeds.php';
+            foreach (($cfg['feeds'] ?? []) as $f) {
+                $nome = mb_substr($f['nome'], 0, 40);
+                $mapa[$nome] = max($mapa[$nome] ?? 0, (int) ($f['prioridade'] ?? 1));
+            }
+        }
+
+        return $mapa;
+    }
+
     /**
-     * Notícias da coluna da esquerda. As marcadas como destaque vêm primeiro; se faltar, completa com as
-     * mais recentes (dando preferência às que têm foto).
+     * Candidatas aos cartões em destaque: as marcadas como destaque primeiro e, depois, as das fontes de maior
+     * prioridade (e mais recentes). Quem escolhe as que vão para a tela é o HomeController (só com foto).
      */
     public static function noticiasDestaque(int $quantas = 2): array
     {
-        $stmt = Database::connect()->prepare(
-            'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, imagem, link, data_publicacao
+        $todas = Database::connect()->query(
+            'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, imagem, link, destaque, data_publicacao
              FROM noticia
-             WHERE publicado = 1
-             ORDER BY destaque DESC, (imagem IS NOT NULL) DESC, data_publicacao DESC, id_noticia DESC
-             LIMIT :limite'
-        );
-        $stmt->bindValue(':limite', $quantas, \PDO::PARAM_INT);
-        $stmt->execute();
+             WHERE publicado = 1 AND data_publicacao >= (NOW() - INTERVAL 21 DAY)
+             ORDER BY destaque DESC, data_publicacao DESC, id_noticia DESC
+             LIMIT 120'
+        )->fetchAll();
 
-        return $stmt->fetchAll();
+        $prio = self::prioridades();
+        usort($todas, static function (array $a, array $b) use ($prio): int {
+            return [(int) $b['destaque'], $prio[$b['rotulo']] ?? 1, $b['data_publicacao']]
+                <=> [(int) $a['destaque'], $prio[$a['rotulo']] ?? 1, $a['data_publicacao']];
+        });
+
+        return array_slice($todas, 0, $quantas);
     }
 
-    /** @param int[] $excluirIds notícias que já aparecem em destaque */
-    public static function noticias(int $limite = 5, array $excluirIds = []): array
+    /**
+     * Lista de notícias: alterna entre as fontes (as de maior prioridade primeiro) para não ficar só com o site
+     * que publica mais. O resultado é exibido do mais novo para o mais antigo.
+     *
+     * @param int[] $excluirIds notícias que já aparecem em destaque
+     */
+    public static function noticias(int $limite = 6, array $excluirIds = []): array
     {
         $excluirIds = array_values(array_map('intval', $excluirIds)) ?: [0];
         $marcas = implode(',', array_fill(0, count($excluirIds), '?'));
@@ -92,10 +139,38 @@ class Conteudo
              FROM noticia
              WHERE publicado = 1 AND id_noticia NOT IN ($marcas)
              ORDER BY data_publicacao DESC, id_noticia DESC
-             LIMIT " . (int) $limite
+             LIMIT 120"
         );
         $stmt->execute($excluirIds);
 
-        return $stmt->fetchAll();
+        $prio = self::prioridades();
+        $porFonte = [];
+        foreach ($stmt->fetchAll() as $n) {
+            $porFonte[$n['rotulo']][] = $n;
+        }
+        // fontes de maior prioridade vêm primeiro em cada rodada; empate: a que publicou mais recentemente
+        uksort($porFonte, static function (string $a, string $b) use ($prio, $porFonte): int {
+            return [$prio[$b] ?? 1, $porFonte[$b][0]['data_publicacao']] <=> [$prio[$a] ?? 1, $porFonte[$a][0]['data_publicacao']];
+        });
+
+        $lista = [];
+        while (count($lista) < $limite) {
+            $adicionou = false;
+            foreach (array_keys($porFonte) as $fonte) {
+                if (count($lista) >= $limite) {
+                    break;
+                }
+                if ($porFonte[$fonte]) {
+                    $lista[] = array_shift($porFonte[$fonte]);
+                    $adicionou = true;
+                }
+            }
+            if (!$adicionou) {
+                break;
+            }
+        }
+        usort($lista, static fn (array $a, array $b): int => strcmp($b['data_publicacao'], $a['data_publicacao']));
+
+        return $lista;
     }
 }

@@ -75,9 +75,26 @@ class FeedImporter
         $aceitas = [];
         $vistos = [];
 
-        foreach ($config['feeds'] as $feed) {
+        // Fontes de maior prioridade primeiro; dentro de cada nível, ordem embaralhada (todas têm vez).
+        $porNivel = [];
+        foreach ($config['feeds'] as $f) {
+            $porNivel[(int) ($f['prioridade'] ?? 1)][] = $f;
+        }
+        krsort($porNivel);
+        $listaFeeds = [];
+        foreach ($porNivel as $grupo) {
+            shuffle($grupo);
+            $listaFeeds = array_merge($listaFeeds, $grupo);
+        }
+
+        // Baixa todos os feeds ao mesmo tempo (muito mais rápido do que um de cada vez).
+        $paralelo = function_exists('curl_multi_init');
+        $corpos = $paralelo ? self::baixarVarios(array_column($listaFeeds, 'url')) : [];
+
+        foreach ($listaFeeds as $feed) {
             $tipo = ($feed['tipo'] ?? 'noticia') === 'artigo' ? 'artigo' : 'noticia';
             $limite = (int) $config['por_execucao'][$tipo];
+            $limiteFeed = (int) ($config['por_feed'][$tipo] ?? $limite);
 
             $feedsInfo[] = ['url' => $feed['url'], 'lidos' => 0, 'aceitos' => 0];
             $idx = count($feedsInfo) - 1;
@@ -90,7 +107,7 @@ class FeedImporter
                 continue;
             }
 
-            $corpo = self::baixar($feed['url']);
+            $corpo = $paralelo ? ($corpos[$feed['url']] ?? null) : self::baixar($feed['url']);
             if ($corpo === null) {
                 $erros[] = 'Não foi possível baixar ' . $feed['url'];
                 continue;
@@ -99,7 +116,7 @@ class FeedImporter
             $limiteData = time() - ((int) $config['max_dias'][$tipo]) * 86400;
 
             foreach (self::lerItens($corpo) as $item) {
-                if ($novos[$tipo] >= $limite) {
+                if ($novos[$tipo] >= $limite || $feedsInfo[$idx]['aceitos'] >= $limiteFeed) {
                     break;
                 }
                 $feedsInfo[$idx]['lidos']++;
@@ -135,6 +152,11 @@ class FeedImporter
 
                 $slug = self::categoria($texto);
                 $dataSql = date('Y-m-d H:i:s', $data);
+
+                // Logotipo ou imagem genérica do site não conta como foto da matéria
+                if ($item['imagem'] !== null && self::imagemGenerica($item['imagem'])) {
+                    $item['imagem'] = null;
+                }
 
                 // O feed não trouxe foto: usa a imagem de capa da própria matéria (og:image)
                 if ($gravar && $item['imagem'] === null
@@ -384,46 +406,62 @@ class FeedImporter
     }
 
     /**
-     * Garante foto nas notícias que vão para os cartões em destaque: as que ainda não têm tentam pegar a
-     * foto da própria matéria agora e gravam no banco. Falhas ficam anotadas por 6 horas (sem insistir).
+     * Garante que os cartões em destaque só usem notícias COM foto que abre de verdade.
+     * - notícia com foto: confere (uma vez por semana) se a imagem carrega; se estiver quebrada, tira do banco;
+     * - notícia sem foto: tenta pegar a foto da própria matéria agora e grava no banco.
+     * Falhas ficam anotadas por 6 horas, para não insistir a cada visita.
      *
      * @param array $noticias lista já ordenada por prioridade (alterada por referência)
      */
-    public static function completarFotosNoticias(array &$noticias, int $quantasComFoto = 2, int $tentativas = 4): void
+    public static function completarFotosNoticias(array &$noticias, int $quantasComFoto = 2, int $tentativas = 6): void
     {
-        $comFoto = 0;
-        foreach ($noticias as $n) {
-            if (!empty($n['imagem'])) {
-                $comFoto++;
-            }
-        }
-        if ($comFoto >= $quantasComFoto) {
-            return;
-        }
-
-        $arquivo = __DIR__ . '/../../storage/fotos_falhas.json';
-        $falhas = is_file($arquivo) ? (json_decode((string) @file_get_contents($arquivo), true) ?: []) : [];
+        $arqFalhas = __DIR__ . '/../../storage/fotos_falhas.json';
+        $arqOk = __DIR__ . '/../../storage/fotos_verificadas.json';
+        $ler = static fn (string $f): array => is_file($f) ? (json_decode((string) @file_get_contents($f), true) ?: []) : [];
+        $falhas = $ler($arqFalhas);
+        $ok = $ler($arqOk);
         $agora = time();
         $feitas = 0;
+        $boas = 0;
         $salva = Database::connect()->prepare('UPDATE noticia SET imagem = ? WHERE id_noticia = ?');
 
         foreach ($noticias as &$n) {
-            if ($comFoto >= $quantasComFoto || $feitas >= $tentativas) {
+            if ($boas >= $quantasComFoto) {
                 break;
             }
-            if (!empty($n['imagem']) || empty($n['link'])) {
+
+            if (!empty($n['imagem'])) {
+                if (($ok[$n['imagem']] ?? 0) > $agora - 7 * 86400) {
+                    $boas++;
+                    continue; // já conferida recentemente
+                }
+                if ($feitas >= $tentativas) {
+                    continue;
+                }
+                $feitas++;
+                if (self::imagemAcessivel($n['imagem'])) {
+                    $ok[$n['imagem']] = $agora;
+                    $boas++;
+                    continue;
+                }
+                $salva->execute([null, $n['id_noticia']]); // foto quebrada: sai do banco
+                $n['imagem'] = null;
+            }
+
+            if (empty($n['link']) || $feitas >= $tentativas) {
                 continue;
             }
             if (($falhas[$n['link']] ?? 0) > $agora - 6 * 3600) {
-                continue; // falhou há pouco tempo: não insiste
+                continue;
             }
 
             $feitas++;
-            $img = self::imagemDaPagina($n['link']);
+            $img = self::imagemDaPagina($n['link']); // já confere que a imagem abre
             if ($img !== null) {
                 $salva->execute([$img, $n['id_noticia']]);
                 $n['imagem'] = $img;
-                $comFoto++;
+                $ok[$img] = $agora;
+                $boas++;
                 unset($falhas[$n['link']]);
             } else {
                 $falhas[$n['link']] = $agora;
@@ -432,8 +470,119 @@ class FeedImporter
         unset($n);
 
         if ($feitas > 0) {
-            @file_put_contents($arquivo, json_encode(array_slice($falhas, -200, null, true)));
+            @file_put_contents($arqFalhas, json_encode(array_slice($falhas, -200, null, true)));
+            @file_put_contents($arqOk, json_encode(array_slice($ok, -200, null, true)));
         }
+    }
+
+    /** Baixa vários endereços ao mesmo tempo. @return array<string, ?string> */
+    private static function baixarVarios(array $urls, int $limiteSegundos = 8): array
+    {
+        $urls = array_values(array_unique($urls));
+        $resultado = array_fill_keys($urls, null);
+        $mh = curl_multi_init();
+        $handles = [];
+        foreach ($urls as $url) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 4,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT => $limiteSegundos,
+                CURLOPT_ENCODING => '',
+                CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 NexosBot/1.0',
+                CURLOPT_HTTPHEADER => ['Accept: application/rss+xml, application/atom+xml, application/xml, text/xml, */*'],
+            ]);
+            curl_multi_add_handle($mh, $ch);
+            $handles[$url] = $ch;
+        }
+
+        do {
+            $status = curl_multi_exec($mh, $ativos);
+            if ($ativos) {
+                curl_multi_select($mh, 1.0);
+            }
+        } while ($ativos && $status === CURLM_OK);
+
+        foreach ($handles as $url => $ch) {
+            $codigo = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $corpo = curl_multi_getcontent($ch);
+            if ($codigo === 200 && is_string($corpo) && $corpo !== '') {
+                $resultado[$url] = $corpo;
+            } else {
+                error_log('[nexos] feed ' . $url . ': HTTP ' . $codigo . ' ' . curl_error($ch));
+            }
+            curl_multi_remove_handle($mh, $ch);
+            curl_close($ch);
+        }
+        curl_multi_close($mh);
+
+        return $resultado;
+    }
+
+    /**
+     * Logotipos e imagens padrão do site não servem como foto da matéria. Considera genérica a imagem cujo
+     * nome indica logotipo/padrão, ou que já está sendo usada por outra notícia/artigo.
+     */
+    private static function imagemGenerica(string $url): bool
+    {
+        if (preg_match('/[\/_.\-](logo|logotipo|brand|default|placeholder|favicon|sprite|avatar|no-?image|sem-?imagem)[\/_.\-0-9]/i', $url)) {
+            return true;
+        }
+        $q = Database::connect()->prepare(
+            'SELECT (SELECT COUNT(*) FROM noticia WHERE imagem = ?) + (SELECT COUNT(*) FROM artigo WHERE imagem = ?)'
+        );
+        $q->execute([$url, $url]);
+
+        return (int) $q->fetchColumn() > 0;
+    }
+
+    /** Tira do banco as imagens repetidas em várias notícias (são logotipos/imagens genéricas do site). */
+    public static function limparImagensGenericas(): void
+    {
+        Database::connect()->exec(
+            'UPDATE noticia n
+             JOIN (SELECT imagem FROM noticia WHERE imagem IS NOT NULL GROUP BY imagem HAVING COUNT(*) > 1) d
+               ON d.imagem = n.imagem
+             SET n.imagem = NULL'
+        );
+    }
+
+    /** Confere se o endereço devolve mesmo uma imagem (só lê o cabeçalho da resposta). */
+    private static function imagemAcessivel(string $url): bool
+    {
+        if (!function_exists('curl_init')) {
+            return true; // sem cURL não dá para conferir
+        }
+
+        $tipo = '';
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 4,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 5,
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $linha) use (&$tipo): int {
+                if (stripos($linha, 'content-type:') === 0) {
+                    $tipo = strtolower(trim(substr($linha, 13)));
+                }
+
+                return strlen($linha);
+            },
+            CURLOPT_WRITEFUNCTION => static fn ($ch, string $dados): int => 0, // só interessa o cabeçalho
+        ]);
+        curl_exec($ch);
+        $codigo = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($codigo < 200 || $codigo >= 300) {
+            return false;
+        }
+
+        return strpos($tipo, 'image/') === 0
+            || (strpos($tipo, 'application/octet-stream') === 0 && preg_match('/\.(jpe?g|png|webp|avif)(\?|$)/i', $url));
     }
 
     /** Abre a página da matéria e lê a imagem de capa (og:image ou twitter:image). */
@@ -458,7 +607,7 @@ class FeedImporter
                     $partes = parse_url($url);
                     $img = ($partes['scheme'] ?? 'https') . '://' . ($partes['host'] ?? '') . $img;
                 }
-                if (self::imagemValida($img)) {
+                if (self::imagemValida($img) && !self::imagemGenerica($img) && self::imagemAcessivel($img)) {
                     return $img;
                 }
             }

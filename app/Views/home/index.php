@@ -318,7 +318,7 @@
               <?php foreach ($noticiasDestaque as $d): ?>
                 <a href="<?= e($d['link'] ?: '#comunidade') ?>" class="news-featured" data-search-content data-author="<?= e($d['rotulo'] ?? '') ?>"<?= $d['link'] ? ' target="_blank" rel="noopener"' : '' ?>>
                   <?php if (!empty($d['imagem'])): ?>
-                    <img src="<?= $imgUrl($d['imagem']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                    <img src="<?= $imgUrl($d['imagem']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('a').remove()">
                   <?php endif; ?>
                   <div class="overlay"></div>
                   <div class="content">
@@ -330,7 +330,7 @@
               <?php endforeach; ?>
             </div>
           <?php endif; ?>
-          <div class="col-lg-6 reveal">
+          <div class="col-lg-<?= empty($noticiasDestaque) ? '12' : '6' ?> reveal">
             <?php foreach ($noticias as $n): ?>
               <?php [$dia, $mes] = dia_mes($n['data_publicacao']); ?>
               <div class="news-item" data-search-content data-author="<?= e($n['rotulo']) ?>">

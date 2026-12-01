@@ -38,29 +38,3 @@ CREATE TABLE Resenha (
         ON DELETE CASCADE
 );
 
-CREATE TABLE Discussao (
-    id_discussao INT PRIMARY KEY AUTO_INCREMENT,
-    assunto VARCHAR(100) NOT NULL,
-    titulo VARCHAR(200) NOT NULL,
-    integrantes INT DEFAULT 0,
-    descricao TEXT,
-    data_criacao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    id_admin_criador INT NOT NULL,
-    id_admin_moderador INT NOT NULL,
-    CONSTRAINT fk_discussao_criador 
-        FOREIGN KEY (id_admin_criador) REFERENCES Administrador(id_pessoa),
-    CONSTRAINT fk_discussao_moderador 
-        FOREIGN KEY (id_admin_moderador) REFERENCES Administrador(id_pessoa)
-);
-
-CREATE TABLE Participa (
-    id_usuario INT NOT NULL,
-    id_discussao INT NOT NULL,
-    PRIMARY KEY (id_usuario, id_discussao),
-    CONSTRAINT fk_participa_usuario 
-        FOREIGN KEY (id_usuario) REFERENCES Usuario(id_pessoa)
-        ON DELETE CASCADE,
-    CONSTRAINT fk_participa_discussao 
-        FOREIGN KEY (id_discussao) REFERENCES Discussao(id_discussao)
-        ON DELETE CASCADE
-);

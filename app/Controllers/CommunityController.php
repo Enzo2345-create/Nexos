@@ -323,15 +323,15 @@ class CommunityController
             $missing = 10 - $existing;
             $selectAvailable = static function () use ($db, $today): array {
                 $stmt = $db->prepare(
-                    'SELECT q.id_quiz,q.pergunta,q.opcao_a,q.opcao_b,q.opcao_c,q.opcao_d,q.correta,q.fonte,q.data_geracao
+                    'SELECT q.id_quiz,q.pergunta,q.opcao_a,q.opcao_b,q.opcao_c,q.opcao_d,q.correta,q.fonte
                      FROM Quiz q
                      LEFT JOIN QuizUso u ON u.id_quiz=q.id_quiz
                      WHERE q.publicado=1 AND q.fonte IS NOT NULL AND q.fonte<>\'\'
                        AND u.id_quiz IS NULL
                        AND NOT EXISTS (SELECT 1 FROM QuizDiario d WHERE d.data_quiz=? AND d.id_quiz=q.id_quiz)
-                     ORDER BY CASE WHEN q.data_geracao=? THEN 0 ELSE 1 END, RAND()'
+                     ORDER BY RAND()'
                 );
-                $stmt->execute([$today, $today]);
+                $stmt->execute([$today]);
                 return $stmt->fetchAll();
             };
             $available = $selectAvailable();

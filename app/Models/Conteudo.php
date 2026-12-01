@@ -110,7 +110,7 @@ class Conteudo
         $todas = Database::connect()->query(
             'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, imagem, link, destaque, data_publicacao
              FROM noticia
-             WHERE publicado = 1 AND data_publicacao >= (NOW() - INTERVAL 21 DAY)
+             WHERE publicado = 1 AND link IS NOT NULL AND CHAR_LENGTH(link) > 0 AND data_publicacao >= (NOW() - INTERVAL 21 DAY)
              ORDER BY destaque DESC, data_publicacao DESC, id_noticia DESC
              LIMIT 120'
         )->fetchAll();
@@ -137,7 +137,7 @@ class Conteudo
         $stmt = Database::connect()->prepare(
             "SELECT id_noticia, rotulo, classe_badge, titulo, resumo, link, data_publicacao
              FROM noticia
-             WHERE publicado = 1 AND id_noticia NOT IN ($marcas)
+             WHERE publicado = 1 AND link IS NOT NULL AND CHAR_LENGTH(link) > 0 AND id_noticia NOT IN ($marcas)
              ORDER BY data_publicacao DESC, id_noticia DESC
              LIMIT 120"
         );

@@ -249,7 +249,7 @@ class Destaques
     {
         $rows = $pdo->query(
             'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, imagem, link
-             FROM noticia WHERE publicado = 1
+             FROM noticia WHERE publicado = 1 AND link IS NOT NULL AND CHAR_LENGTH(link) > 0
              ORDER BY destaque DESC, data_publicacao DESC, id_noticia DESC LIMIT ' . (int) $limite
         )->fetchAll();
 
@@ -260,7 +260,7 @@ class Destaques
     {
         $q = $pdo->prepare(
             'SELECT id_noticia, rotulo, classe_badge, titulo, resumo, imagem, link
-             FROM noticia WHERE publicado = 1 AND classe_badge = ?
+             FROM noticia WHERE publicado = 1 AND link IS NOT NULL AND CHAR_LENGTH(link) > 0 AND classe_badge = ?
              ORDER BY data_publicacao DESC, id_noticia DESC LIMIT ' . (int) $limite
         );
         $q->execute(['badge-' . $slug]);

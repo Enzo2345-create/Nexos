@@ -95,23 +95,4 @@ FROM (
 ) AS t
 WHERE NOT EXISTS (SELECT 1 FROM Artigo);
 
-INSERT INTO Noticia (rotulo, classe_badge, titulo, resumo, imagem, destaque, data_publicacao)
-SELECT * FROM (
-    SELECT 'Brasil' AS rotulo, 'badge-historia' AS classe_badge,
-        'Novembro Negro: escolas promovem semana de debates sobre consciência negra' AS titulo,
-        'Atividades valorizam a história e a cultura afro-brasileira em diversas redes de ensino.' AS resumo,
-        NULL AS imagem, 0 AS destaque, '2026-11-10 10:00:00' AS data_publicacao
-    UNION ALL SELECT 'Educação', 'badge-educacao',
-        'Escola Maria Felipa é referência em educação afro-brasileira',
-        'Idealizada pela professora Bárbara Carine, é a primeira escola afro-brasileira registrada pelo MEC.',
-        NULL, 0, '2026-11-04 10:00:00'
-    UNION ALL SELECT 'Dados', 'badge-indigena',
-        'IBGE: desigualdades raciais persistem em educação, renda e trabalho',
-        'Indicadores reforçam a necessidade de ações de conscientização e inclusão social.',
-        NULL, 0, '2026-10-28 10:00:00'
-    UNION ALL SELECT 'Mundo', 'badge-imigracao',
-        'Imigrantes venezuelanos relatam ataques xenófobos nas redes',
-        'Especialistas defendem educação digital para combater o discurso de ódio.',
-        NULL, 0, '2026-10-15 10:00:00'
-) AS novas
-WHERE NOT EXISTS (SELECT 1 FROM Noticia);
+-- As notícias não são mais criadas aqui: vêm das fontes reais (feeds), sempre com link para a matéria original.

@@ -17,7 +17,10 @@ class HomeController
         if (($_SESSION['imagens_sync'] ?? 0) < time() - 600) {
             $_SESSION['imagens_sync'] = time();
             try {
-                \App\Services\ImageStore::syncLocal();
+                $imageStore = 'App\\Services\\ImageStore';
+                if (class_exists($imageStore) && is_callable([$imageStore, 'syncLocal'])) {
+                    call_user_func([$imageStore, 'syncLocal']);
+                }
             } catch (\Throwable $e) {
                 error_log('[nexos] sincronização de imagens: ' . $e->getMessage());
             }

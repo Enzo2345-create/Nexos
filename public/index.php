@@ -19,7 +19,8 @@ require __DIR__ . '/../app/helpers.php';
 // entrega a cópia guardada no banco (assim todos os computadores veem as mesmas imagens).
 $caminhoRequisicao = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 if (preg_match('#(uploads/(?:avatars|respostas)/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp))$#i', $caminhoRequisicao, $m)) {
-    \App\Services\ImageStore::serve($m[1]);
+    $imageStoreClass = 'App\\Services\\ImageStore';
+    $imageStoreClass::serve($m[1]);
     exit;
 }
 

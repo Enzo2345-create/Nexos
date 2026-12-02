@@ -162,7 +162,7 @@ class AuthController
                 if ($id !== null) {
                     if ($photo) {
                         Auth::updateProfilePhoto($id, $photo);
-                        \App\Services\ImageStore::persist($photo); // cópia no banco: aparece em todos os computadores
+                        $this->imageStore('persist', $photo); // cópia no banco: aparece em todos os computadores
                     }
                     session_regenerate_id(true);
                     $_SESSION['user'] = [
@@ -247,10 +247,10 @@ class AuthController
         $relativePath = 'uploads/avatars/' . $filename;
         $fotoAntiga = $_SESSION['user']['photo'] ?? null;
         Auth::updateProfilePhoto((int) $_SESSION['user']['id'], $relativePath);
-        \App\Services\ImageStore::persist($relativePath); // cópia no banco: aparece em todos os computadores
+        $this->imageStore('persist', $relativePath); // cópia no banco: aparece em todos os computadores
         $_SESSION['user']['photo'] = $relativePath;
         if ($fotoAntiga && $fotoAntiga !== $relativePath) {
-            \App\Services\ImageStore::remove($fotoAntiga);
+            $this->imageStore('remove', $fotoAntiga);
         }
         header('Location: ' . url('home/index'));
         exit;
@@ -379,6 +379,14 @@ class AuthController
         $_SESSION['photo_error'] = $message;
         header('Location: ' . url('home/index'));
         exit;
+    }
+
+    private function imageStore(string $method, string $path): void
+    {
+        $service = 'App\\Services\\ImageStore';
+        if (class_exists($service) && is_callable([$service, $method])) {
+            call_user_func([$service, $method], $path);
+        }
     }
 
     private function storePhoto(?array $file, bool $required): ?string

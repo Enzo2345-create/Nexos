@@ -44,9 +44,9 @@ $cores = ['av-1', 'av-2', 'av-3', 'av-4'];
           <div class="col-lg-9">
             <h1>Sobre <em>nós</em></h1>
             <p class="lead">
-              O Nexos nasceu como Projeto Integrador I do Curso Técnico em Informática para Internet do
-              IF Baiano, Campus Guanambi. Somos quatro estudantes que quiseram usar a tecnologia para abrir um
-              espaço de conversa, leitura e aprendizado sobre a diversidade étnico-racial do Brasil, com respeito e escuta.
+              O Nexos é um projeto interdisciplinar desenvolvido em três disciplinas do Curso Técnico em
+              Informática para Internet do IF Baiano, Campus Guanambi. Somos quatro estudantes que uniram
+              conhecimentos para criar um espaço de conversa, leitura e aprendizado sobre a diversidade étnico-racial do Brasil, com respeito e escuta.
             </p>
           </div>
         </div>
@@ -111,6 +111,6 @@ $cores = ['av-1', 'av-2', 'av-3', 'av-4'];
   <div class="stripe-band"></div>
   <footer class="footer">
     <div class="container">
-      <p class="small mb-0 text-center">© 2026 Nexos · Projeto Integrador I · IF Baiano, Campus Guanambi – BA</p>
+      <p class="small mb-0 text-center">© 2026 Nexos · Projeto interdisciplinar em três disciplinas · IF Baiano, Campus Guanambi – BA</p>
     </div>
   </footer>

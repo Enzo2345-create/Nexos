@@ -14,14 +14,21 @@ class CommunityController
             $t['curtidas'] = 0;
             $t['quando'] = date('d/m/Y', strtotime($t['criado_em']));
             $t['autor'] = $t['nome_pessoa'];
+            $t['foto'] = !empty($t['foto_de_perfil']) ? url($t['foto_de_perfil']) : null;
+            unset($t['foto_de_perfil']);
             $t['texto'] = $t['mensagem'];
             return $t;
-        }, Database::connect()->query('SELECT t.id_topico,t.id_usuario,t.categoria AS cat,t.titulo,t.mensagem,p.nome_pessoa,t.criado_em,COUNT(r.id_resposta) AS respostas FROM Topico t JOIN Pessoa p ON p.id_pessoa=t.id_usuario AND p.ativo=1 LEFT JOIN Resposta r ON r.id_topico=t.id_topico AND r.publicado=1 WHERE t.publicado=1 GROUP BY t.id_topico ORDER BY t.criado_em DESC')->fetchAll()));
+        }, Database::connect()->query('SELECT t.id_topico,t.id_usuario,t.categoria AS cat,t.titulo,t.mensagem,p.nome_pessoa,MAX(p.foto_de_perfil) AS foto_de_perfil,t.criado_em,COUNT(r.id_resposta) AS respostas FROM Topico t JOIN Pessoa p ON p.id_pessoa=t.id_usuario AND p.ativo=1 LEFT JOIN Resposta r ON r.id_topico=t.id_topico AND r.publicado=1 WHERE t.publicado=1 GROUP BY t.id_topico ORDER BY t.criado_em DESC')->fetchAll()));
     }
 
     public function ranking(): void
     {
-        $rows=Database::connect()->query('SELECT p.id_pessoa AS id_usuario,p.nome_pessoa,COALESCE(SUM(pt.pontos),0) AS pontos FROM Pontuacao pt JOIN Pessoa p ON p.id_pessoa=pt.id_usuario AND p.ativo=1 WHERE pt.criado_em >= DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) GROUP BY p.id_pessoa ORDER BY pontos DESC LIMIT 10')->fetchAll();
+        $rows=Database::connect()->query('SELECT p.id_pessoa AS id_usuario,p.nome_pessoa,MAX(p.foto_de_perfil) AS foto_de_perfil,COALESCE(SUM(pt.pontos),0) AS pontos FROM Pontuacao pt JOIN Pessoa p ON p.id_pessoa=pt.id_usuario AND p.ativo=1 WHERE pt.criado_em >= DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) GROUP BY p.id_pessoa ORDER BY pontos DESC LIMIT 10')->fetchAll();
+        foreach ($rows as &$row) {
+            $row['foto'] = !empty($row['foto_de_perfil']) ? url($row['foto_de_perfil']) : null;
+            unset($row['foto_de_perfil']);
+        }
+        unset($row);
         $this->json($rows);
     }
 
@@ -72,24 +79,45 @@ class CommunityController
 
     public function replies(string $id=''): void
     {
-        $stmt=Database::connect()->prepare('SELECT r.id_resposta,r.id_usuario,r.mensagem,r.criado_em,p.nome_pessoa FROM Resposta r JOIN Pessoa p ON p.id_pessoa=r.id_usuario AND p.ativo=1 WHERE r.id_topico=? AND r.publicado=1 ORDER BY r.criado_em'); $stmt->execute([(int)$id]); $this->json($stmt->fetchAll());
+        $db=Database::connect();
+        $cols=$this->ensureReplyColumns($db) ? 'r.imagem,r.legenda' : 'NULL AS imagem,NULL AS legenda';
+        $stmt=$db->prepare("SELECT r.id_resposta,r.id_usuario,r.mensagem,$cols,r.criado_em,p.nome_pessoa FROM Resposta r JOIN Pessoa p ON p.id_pessoa=r.id_usuario AND p.ativo=1 WHERE r.id_topico=? AND r.publicado=1 ORDER BY r.criado_em");
+        $stmt->execute([(int)$id]); $this->json($stmt->fetchAll());
     }
 
     public function reply(string $id=''): void
     {
         $this->requirePost(); $u=$this->user(); $this->csrf(); $message=trim($_POST['message']??'');
         if (mb_strlen($message)<2 || mb_strlen($message)>3000) $this->json(['error'=>'A resposta deve ter de 2 a 3000 caracteres.'],422);
-        $db=Database::connect(); $s=$db->prepare('INSERT INTO Resposta(id_topico,id_usuario,mensagem) SELECT id_topico,?,? FROM Topico WHERE id_topico=? AND publicado=1'); $s->execute([$u['id'],$message,(int)$id]);
-        if (!$s->rowCount()) $this->json(['error'=>'Discussão não encontrada.'],404);
+        $caption=trim($_POST['caption']??'');
+        if (mb_strlen($caption)>200) $this->json(['error'=>'A legenda deve ter até 200 caracteres.'],422);
+
+        $db=Database::connect(); $temColunas=$this->ensureReplyColumns($db);
+        $imagem=$this->saveReplyImage($_FILES['image']??null);
+        if ($imagem!==null && !$temColunas) { $this->deleteReplyImage($imagem); $this->json(['error'=>'Aplique database/respostas_imagens.sql para ativar imagens nas respostas.'],500); }
+
+        if ($temColunas) {
+            $s=$db->prepare('INSERT INTO Resposta(id_topico,id_usuario,mensagem,imagem,legenda) SELECT id_topico,?,?,?,? FROM Topico WHERE id_topico=? AND publicado=1');
+            $s->execute([$u['id'],$message,$imagem,$imagem!==null&&$caption!==''?$caption:null,(int)$id]);
+        } else {
+            $s=$db->prepare('INSERT INTO Resposta(id_topico,id_usuario,mensagem) SELECT id_topico,?,? FROM Topico WHERE id_topico=? AND publicado=1');
+            $s->execute([$u['id'],$message,(int)$id]);
+        }
+        if (!$s->rowCount()) { $this->deleteReplyImage($imagem); $this->json(['error'=>'Discussão não encontrada.'],404); }
         $this->json(['ok'=>true],201);
     }
 
     public function removeTopic(string $id=''): void
     {
         $this->requirePost(); $u=$this->user(); $this->csrf(); $db=Database::connect();
+        $imagens=[];
+        if ($this->ensureReplyColumns($db)) {
+            $q=$db->prepare('SELECT imagem FROM Resposta WHERE id_topico=? AND imagem IS NOT NULL'); $q->execute([(int)$id]); $imagens=$q->fetchAll(\PDO::FETCH_COLUMN);
+        }
         $sql=$u['role']==='administrador'?'DELETE FROM Topico WHERE id_topico=?':'DELETE FROM Topico WHERE id_topico=? AND id_usuario=?';
         $stmt=$db->prepare($sql); $stmt->execute($u['role']==='administrador'?[(int)$id]:[(int)$id,(int)$u['id']]);
         if (!$stmt->rowCount()) $this->json(['error'=>'Discussão não encontrada ou sem permissão.'],404);
+        foreach ($imagens as $img) $this->deleteReplyImage($img);
         $this->json(['ok'=>true]);
     }
 
@@ -102,12 +130,82 @@ class CommunityController
 
     public function removeReply(string $id=''): void
     {
-        $this->requirePost();$u=$this->user();$this->csrf();$sql=$u['role']==='administrador'?'DELETE FROM Resposta WHERE id_resposta=?':'DELETE FROM Resposta WHERE id_resposta=? AND id_usuario=?';$s=Database::connect()->prepare($sql);$s->execute($u['role']==='administrador'?[(int)$id]:[(int)$id,(int)$u['id']]);if(!$s->rowCount())$this->json(['error'=>'Resposta não encontrada ou sem permissão.'],404);$this->json(['ok'=>true]);
+        $this->requirePost(); $u=$this->user(); $this->csrf(); $db=Database::connect();
+        $admin=$u['role']==='administrador'; $imagem=null;
+        if ($this->ensureReplyColumns($db)) {
+            $q=$db->prepare($admin?'SELECT imagem FROM Resposta WHERE id_resposta=?':'SELECT imagem FROM Resposta WHERE id_resposta=? AND id_usuario=?');
+            $q->execute($admin?[(int)$id]:[(int)$id,(int)$u['id']]); $imagem=$q->fetchColumn() ?: null;
+        }
+        $s=$db->prepare($admin?'DELETE FROM Resposta WHERE id_resposta=?':'DELETE FROM Resposta WHERE id_resposta=? AND id_usuario=?');
+        $s->execute($admin?[(int)$id]:[(int)$id,(int)$u['id']]);
+        if (!$s->rowCount()) $this->json(['error'=>'Resposta não encontrada ou sem permissão.'],404);
+        $this->deleteReplyImage($imagem);
+        $this->json(['ok'=>true]);
     }
 
     public function updateReply(string $id=''): void
     {
-        $this->requirePost();$u=$this->user();$this->csrf();$message=trim($_POST['message']??'');if(mb_strlen($message)<2||mb_strlen($message)>3000)$this->json(['error'=>'A resposta deve ter de 2 a 3000 caracteres.'],422);$s=Database::connect()->prepare('UPDATE Resposta SET mensagem=? WHERE id_resposta=? AND id_usuario=? AND publicado=1');$s->execute([$message,(int)$id,(int)$u['id']]);if(!$s->rowCount())$this->json(['error'=>'Resposta não encontrada ou sem permissão.'],404);$this->json(['ok'=>true]);
+        $this->requirePost(); $u=$this->user(); $this->csrf(); $message=trim($_POST['message']??'');
+        if (mb_strlen($message)<2 || mb_strlen($message)>3000) $this->json(['error'=>'A resposta deve ter de 2 a 3000 caracteres.'],422);
+        $db=Database::connect(); $temColunas=$this->ensureReplyColumns($db);
+        if ($temColunas && isset($_POST['caption'])) {
+            $caption=trim($_POST['caption']);
+            if (mb_strlen($caption)>200) $this->json(['error'=>'A legenda deve ter até 200 caracteres.'],422);
+            $s=$db->prepare('UPDATE Resposta SET mensagem=?,legenda=IF(imagem IS NULL,NULL,?) WHERE id_resposta=? AND id_usuario=? AND publicado=1');
+            $s->execute([$message,$caption!==''?$caption:null,(int)$id,(int)$u['id']]);
+        } else {
+            $s=$db->prepare('UPDATE Resposta SET mensagem=? WHERE id_resposta=? AND id_usuario=? AND publicado=1');
+            $s->execute([$message,(int)$id,(int)$u['id']]);
+        }
+        if (!$s->rowCount()) { // o MySQL devolve 0 quando nada mudou: confere se a resposta existe e é sua
+            $c=$db->prepare('SELECT 1 FROM Resposta WHERE id_resposta=? AND id_usuario=? AND publicado=1'); $c->execute([(int)$id,(int)$u['id']]);
+            if (!$c->fetchColumn()) $this->json(['error'=>'Resposta não encontrada ou sem permissão.'],404);
+        }
+        $this->json(['ok'=>true]);
+    }
+
+    /** Garante as colunas imagem/legenda em Resposta (cria sozinho se faltar). Devolve false se não for possível. */
+    private function ensureReplyColumns(\PDO $db): bool
+    {
+        static $ok=null;
+        if ($ok!==null) return $ok;
+        try {
+            if (!$db->query("SHOW COLUMNS FROM Resposta LIKE 'imagem'")->fetch()) {
+                $db->exec('ALTER TABLE Resposta ADD COLUMN imagem VARCHAR(255) NULL, ADD COLUMN legenda VARCHAR(200) NULL');
+            }
+            return $ok=true;
+        } catch (\Throwable $e) {
+            error_log('[nexos] colunas de imagem das respostas: '.$e->getMessage());
+            return $ok=false;
+        }
+    }
+
+    /** Valida e grava a imagem anexada (JPG, PNG ou WEBP, até 3 MB). Devolve o caminho relativo ou null se não houve imagem. */
+    private function saveReplyImage(?array $file): ?string
+    {
+        if (!$file || ($file['error']??UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE) return null;
+        if ($file['error']!==UPLOAD_ERR_OK || $file['size']>3*1024*1024) $this->json(['error'=>'A imagem deve ter até 3 MB.'],422);
+        $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        $extensoes=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+        if (!isset($extensoes[$mime]) || @getimagesize($file['tmp_name'])===false) $this->json(['error'=>'Use uma imagem JPG, PNG ou WEBP válida.'],422);
+
+        $dir=__DIR__.'/../../public/uploads/respostas';
+        if (!is_dir($dir) && !mkdir($dir,0755,true) && !is_dir($dir)) $this->json(['error'=>'Não foi possível salvar a imagem no servidor.'],500);
+        if (!is_file($dir.'/.htaccess')) { // nunca executa scripts nesta pasta
+            @file_put_contents($dir.'/.htaccess',"Options -Indexes\n<FilesMatch \"\\.(php|phtml|phar)$\">\n    Require all denied\n</FilesMatch>\n");
+        }
+        $nome=bin2hex(random_bytes(16)).'.'.$extensoes[$mime];
+        if (!move_uploaded_file($file['tmp_name'],$dir.'/'.$nome)) $this->json(['error'=>'Não foi possível salvar a imagem no servidor.'],500);
+
+        return 'uploads/respostas/'.$nome;
+    }
+
+    /** Apaga do disco a imagem de uma resposta (só aceita caminhos gerados por saveReplyImage). */
+    private function deleteReplyImage(?string $caminho): void
+    {
+        if ($caminho && preg_match('#^uploads/respostas/[a-f0-9]{32}\.(jpg|png|webp)$#',$caminho)) {
+            @unlink(__DIR__.'/../../public/'.$caminho);
+        }
     }
 
     public function reviews(string $id=''): void
@@ -121,7 +219,7 @@ class CommunityController
         if (!$article || mb_strlen($text)<20 || mb_strlen($text)>5000) $this->json(['error'=>'A resenha deve ter entre 20 e 5000 caracteres.'],422);
         $db=Database::connect(); $s=$db->prepare('INSERT INTO Resenha(id_artigo,autor,texto,avaliacao,id_usuario) SELECT id_artigo,?,?,0,? FROM Artigo WHERE id_artigo=? AND publicado=1'); $s->execute([$u['name'],$text,$u['id'],$article]);
         if (!$s->rowCount()) $this->json(['error'=>'Artigo não encontrado.'],404);
-        $this->json(['ok'=>true],201);
+        $this->json(['ok'=>true,'id'=>(int)$db->lastInsertId()],201);
     }
 
     public function updateReview(string $id=''): void
@@ -216,11 +314,13 @@ class CommunityController
 
     private function ensureDailyQuiz(\PDO $db, string $today): void
     {
-        $db->beginTransaction();
+        // Um bloqueio nomeado serializa a criação do quiz do dia, inclusive se várias pessoas
+        // abrirem a página ao mesmo tempo (no lugar da antiga tabela QuizRotacao).
+        if ((int)$db->query("SELECT GET_LOCK('nexos_quiz_diario', 10)")->fetchColumn() !== 1) {
+            throw new \RuntimeException('Não foi possível reservar a criação do quiz diário.');
+        }
         try {
-            // Um registro fixo serializa a criação do quiz do dia, inclusive se várias pessoas
-            // abrirem a página ao mesmo tempo.
-            $db->query('SELECT id FROM QuizRotacao WHERE id=1 FOR UPDATE')->fetchColumn();
+            $db->beginTransaction();
             $check = $db->prepare('SELECT COUNT(*) FROM QuizDiario WHERE data_quiz=?');
             $check->execute([$today]);
             $existing = (int)$check->fetchColumn();
@@ -234,9 +334,8 @@ class CommunityController
                 $stmt = $db->prepare(
                     'SELECT q.id_quiz,q.pergunta,q.opcao_a,q.opcao_b,q.opcao_c,q.opcao_d,q.correta,q.fonte
                      FROM Quiz q
-                     LEFT JOIN QuizUso u ON u.id_quiz=q.id_quiz
                      WHERE q.publicado=1 AND q.fonte IS NOT NULL AND q.fonte<>\'\'
-                       AND u.id_quiz IS NULL
+                       AND q.ultimo_uso IS NULL
                        AND NOT EXISTS (SELECT 1 FROM QuizDiario d WHERE d.data_quiz=? AND d.id_quiz=q.id_quiz)
                      ORDER BY RAND()'
                 );
@@ -247,7 +346,7 @@ class CommunityController
             if (count($available) < $missing) {
                 // Reinicia o ciclo sem liberar perguntas já usadas no quiz de hoje.
                 $reset = $db->prepare(
-                    'DELETE FROM QuizUso WHERE id_quiz NOT IN
+                    'UPDATE Quiz SET ultimo_uso=NULL WHERE ultimo_uso IS NOT NULL AND id_quiz NOT IN
                      (SELECT id_quiz FROM QuizDiario WHERE data_quiz=?)'
                 );
                 $reset->execute([$today]);
@@ -258,46 +357,19 @@ class CommunityController
                 'INSERT INTO QuizDiario(data_quiz,id_quiz,ordem,pergunta,opcao_a,opcao_b,opcao_c,opcao_d,correta,fonte)
                  VALUES(?,?,?,?,?,?,?,?,?,?)'
             );
-            $markUsed = $db->prepare('INSERT INTO QuizUso(id_quiz,data_uso) VALUES(?,?) ON DUPLICATE KEY UPDATE data_uso=VALUES(data_uso)');
-            foreach ($this->chooseDiverseQuizQuestions($available, $missing) as $offset => $q) {
+            $markUsed = $db->prepare('UPDATE Quiz SET ultimo_uso=? WHERE id_quiz=?');
+            foreach (array_slice($available, 0, $missing) as $offset => $q) {
                 $order = $existing + $offset + 1;
                 $insertDaily->execute([$today,(int)$q['id_quiz'],$order,$q['pergunta'],$q['opcao_a'],$q['opcao_b'],$q['opcao_c'],$q['opcao_d'],(int)$q['correta'],$q['fonte']]);
-                $markUsed->execute([(int)$q['id_quiz'],$today]);
+                $markUsed->execute([$today,(int)$q['id_quiz']]);
             }
             $db->commit();
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
             throw $e;
+        } finally {
+            $db->query("SELECT RELEASE_LOCK('nexos_quiz_diario')")->fetchColumn();
         }
-    }
-
-    /** Separa as perguntas por assunto e intercala os grupos para variar o quiz do dia. */
-    private function chooseDiverseQuizQuestions(array $questions, int $limit): array
-    {
-        $groups = [];
-        foreach ($questions as $question) {
-            $text = mb_strtolower($question['pergunta'], 'UTF-8');
-            $text = strtr($text, ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ç'=>'c']);
-            if (preg_match('/indigen|povos originarios|lei 11.?645|terra tradicional/', $text)) $theme = 'povos indígenas';
-            elseif (preg_match('/quilomb|palmares|comunidade remanescente/', $text)) $theme = 'quilombos';
-            elseif (preg_match('/ibge|censo|autodeclar|cor ou raca|categorias.*raca/', $text)) $theme = 'identidade e dados';
-            elseif (preg_match('/escrav|abol|lei aurea|ventre livre|sexagen|males|chibata|valongo/', $text)) $theme = 'história e resistência';
-            elseif (preg_match('/capoeira|samba|baiana|patrimonio|cultura|celebrac|saberes/', $text)) $theme = 'cultura e patrimônio';
-            elseif (preg_match('/lei|constituicao|estatuto|cota|racismo|discrimin|acao afirmativa|politica publica|curriculo|ensino/', $text)) $theme = 'direitos e educação';
-            else $theme = 'diversidade e sociedade';
-            $groups[$theme][] = $question;
-        }
-
-        // A ordem dos grupos acompanha o sorteio aleatório da consulta ao banco.
-        $selected = [];
-        while (count($selected) < $limit && $groups) {
-            foreach (array_keys($groups) as $theme) {
-                if (isset($groups[$theme][0])) $selected[] = array_shift($groups[$theme]);
-                if (!$groups[$theme]) unset($groups[$theme]);
-                if (count($selected) >= $limit) break;
-            }
-        }
-        return $selected;
     }
 
     private function user(): array { if (session_status()===PHP_SESSION_NONE) session_start(); if (empty($_SESSION['user']['id'])) $this->json(['error'=>'Entre na sua conta para continuar.'],401); return $_SESSION['user']; }

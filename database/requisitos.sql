@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS Topico (
   publicado TINYINT(1) NOT NULL DEFAULT 1,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   atualizado_em DATETIME NULL,
-  FOREIGN KEY (id_usuario) REFERENCES Usuario(id_pessoa) ON DELETE CASCADE,
+  FOREIGN KEY (id_usuario) REFERENCES Pessoa(id_pessoa) ON DELETE CASCADE,
   INDEX ix_topico_publicado_data (publicado, criado_em)
 ) CHARACTER SET utf8mb4;
 
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS Resposta (
   publicado TINYINT(1) NOT NULL DEFAULT 1,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (id_topico) REFERENCES Topico(id_topico) ON DELETE CASCADE,
-  FOREIGN KEY (id_usuario) REFERENCES Usuario(id_pessoa) ON DELETE CASCADE,
+  FOREIGN KEY (id_usuario) REFERENCES Pessoa(id_pessoa) ON DELETE CASCADE,
   INDEX ix_resposta_topico (id_topico, criado_em)
 ) CHARACTER SET utf8mb4;
 
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS AvaliacaoResenha (
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_resenha, id_usuario),
   FOREIGN KEY (id_resenha) REFERENCES Resenha(id_resenha) ON DELETE CASCADE,
-  FOREIGN KEY (id_usuario) REFERENCES Usuario(id_pessoa) ON DELETE CASCADE,
+  FOREIGN KEY (id_usuario) REFERENCES Pessoa(id_pessoa) ON DELETE CASCADE,
   CHECK (nota BETWEEN 1 AND 5)
 ) CHARACTER SET utf8mb4;
 
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS Pontuacao (
   pontos INT NOT NULL,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_atividade_usuario (id_usuario, atividade, referencia),
-  FOREIGN KEY (id_usuario) REFERENCES Usuario(id_pessoa) ON DELETE CASCADE
+  FOREIGN KEY (id_usuario) REFERENCES Pessoa(id_pessoa) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4;
 
 CREATE TABLE IF NOT EXISTS Quiz (

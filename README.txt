@@ -14,6 +14,16 @@ NEXOS — instalação local com XAMPP
 5. Abra http://localhost/nexos/.
 6. Crie uma conta de professor e execute database/promover_administrador.sql após trocar o e-mail de exemplo. Acesse novamente para ver “Gestão de conteúdo”.
 
+BANCO COM 13 TABELAS
+As tabelas Usuario, Administrador, QuizUso e QuizRotacao foram incorporadas às demais:
+  - foto de perfil  -> coluna Pessoa.foto_de_perfil (antes: tabela Usuario)
+  - administrador   -> coluna Pessoa.eh_admin = 1   (antes: tabela Administrador)
+  - uso do quiz     -> coluna Quiz.ultimo_uso       (antes: tabela QuizUso)
+  - trava do sorteio do quiz -> GET_LOCK no PHP     (antes: tabela QuizRotacao)
+Instalação nova: siga os passos acima; os arquivos .sql já criam o banco no formato novo.
+Banco que já existia (com as tabelas antigas): faça um backup e importe UMA vez
+database/reduzir_tabelas.sql. Ele copia os dados e só depois apaga as tabelas antigas.
+
 Recursos da conta comum: cadastro e login, foto e perfil editável, desativação e
 reativação de conta, discussões com respostas, resenhas e notas, quiz diário com pontos
 registrados no servidor.

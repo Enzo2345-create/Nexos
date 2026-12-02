@@ -15,9 +15,9 @@ class User
                     p.email,
                     p.cpf,
                     p.dt_nasc AS birth_date,
-                    u.foto_de_perfil
-                 FROM usuario u
-                 INNER JOIN pessoa p ON p.id_pessoa = u.id_pessoa AND p.ativo=1
+                    p.foto_de_perfil
+                 FROM pessoa p
+                 WHERE p.ativo=1 AND p.eh_admin=0
                  ORDER BY p.nome_pessoa'
             )
             ->fetchAll();
@@ -33,9 +33,8 @@ class User
                 p.email,
                 p.cpf,
                 p.dt_nasc AS birth_date,
-                u.foto_de_perfil
-             FROM usuario u
-             INNER JOIN pessoa p ON p.id_pessoa = u.id_pessoa
+                p.foto_de_perfil
+             FROM pessoa p
              WHERE p.id_pessoa = ? AND p.ativo=1'
         );
         $stmt->execute([$id]);
@@ -83,7 +82,7 @@ class User
             $senhaHash = password_hash($senhaRaw, PASSWORD_DEFAULT);
 
             $stmtPessoa = $db->prepare(
-                'INSERT INTO pessoa (nome_pessoa, email, cpf, dt_nasc, senha) VALUES (?, ?, ?, ?, ?)'
+                'INSERT INTO pessoa (nome_pessoa, email, cpf, dt_nasc, senha, foto_de_perfil) VALUES (?, ?, ?, ?, ?, ?)'
             );
             $stmtPessoa->execute([
                 $nomeCompleto,
@@ -91,17 +90,10 @@ class User
                 $data['cpf'],
                 $data['birth_date'],
                 $senhaHash,
+                $data['foto_de_perfil'] ?? null,
             ]);
 
             $idPessoa = (int) $db->lastInsertId();
-
-            $stmtUsuario = $db->prepare(
-                'INSERT INTO usuario (id_pessoa, foto_de_perfil) VALUES (?, ?)'
-            );
-            $stmtUsuario->execute([
-                $idPessoa,
-                $data['foto_de_perfil'] ?? null,
-            ]);
 
             $db->commit();
             return $idPessoa;

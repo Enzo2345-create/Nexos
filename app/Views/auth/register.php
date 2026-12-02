@@ -45,6 +45,15 @@
                 <input class="form-control" type="password" id="password_confirmation" name="password_confirmation" minlength="8" autocomplete="new-password" required>
                 <?php if (isset($errors['password_confirmation'])): ?><div class="text-danger small mt-1"><?= e($errors['password_confirmation']) ?></div><?php endif; ?>
             </div>
+            <details class="mb-4"<?= !empty($errors['admin_code']) || ($adminCode ?? '') !== '' ? ' open' : '' ?>>
+                <summary class="fw-semibold">Tenho um código de administrador</summary>
+                <div class="mt-3">
+                    <label class="form-label" for="admin_code">Código de administrador (opcional)</label>
+                    <input class="form-control text-uppercase" type="text" id="admin_code" name="admin_code" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" value="<?= e($adminCode ?? '') ?>">
+                    <div class="form-text">Só para pessoas de confiança da equipe do Nexos. Se você não recebeu um código, deixe em branco.</div>
+                    <?php if (isset($errors['admin_code'])): ?><div class="text-danger small mt-1"><?= e($errors['admin_code']) ?></div><?php endif; ?>
+                </div>
+            </details>
             <button class="btn btn-raizes w-100" type="submit">Cadastrar e entrar</button>
         </form>
         <p class="mt-3 mb-0">Já tem conta? <a href="<?= url('auth/login') ?>">Entre aqui</a>.</p>

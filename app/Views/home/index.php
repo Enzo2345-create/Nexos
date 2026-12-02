@@ -41,7 +41,7 @@
                 <div class="fw-semibold mb-2">Sua conta</div>
                 <div class="small text-soft mb-2">@<?= e($_SESSION['user']['username'] ?? '') ?></div>
                 <a class="btn btn-raizes-outline btn-sm w-100 mb-2" href="<?= url('auth/profile') ?>"><i class="bi bi-person me-1"></i>Ver e editar perfil</a>
-                <?php if (($_SESSION['user']['role'] ?? '') === 'administrador'): ?><a class="btn btn-raizes btn-sm w-100 mb-2" href="<?= url('admin/index') ?>"><i class="bi bi-gear me-1"></i>Gestão de conteúdo</a><?php endif; ?>
+                <?php if (($_SESSION['user']['role'] ?? '') === 'administrador'): ?><a class="btn btn-raizes btn-sm w-100 mb-2" href="<?= url('admin/index') ?>"><i class="bi bi-gear me-1"></i>Gestão de conteúdo</a><a class="btn btn-raizes-outline btn-sm w-100 mb-2" href="<?= url('user/index') ?>"><i class="bi bi-people me-1"></i>Gerenciar usuários</a><?php endif; ?>
                 <?php if (!empty($_SESSION['photo_error'])): ?>
                   <div class="alert alert-danger py-2 small" role="alert"><?= e($_SESSION['photo_error']) ?></div>
                   <?php unset($_SESSION['photo_error']); ?>
@@ -318,7 +318,7 @@
               <?php foreach ($noticiasDestaque as $d): ?>
                 <a href="<?= e($d['link'] ?: '#comunidade') ?>" class="news-featured" data-search-content data-author="<?= e($d['rotulo'] ?? '') ?>"<?= $d['link'] ? ' target="_blank" rel="noopener"' : '' ?>>
                   <?php if (!empty($d['imagem'])): ?>
-                    <img src="<?= $imgUrl($d['imagem']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                    <img src="<?= $imgUrl($d['imagem']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('a').remove()">
                   <?php endif; ?>
                   <div class="overlay"></div>
                   <div class="content">
@@ -330,7 +330,7 @@
               <?php endforeach; ?>
             </div>
           <?php endif; ?>
-          <div class="col-lg-6 reveal">
+          <div class="col-lg-<?= empty($noticiasDestaque) ? '12' : '6' ?> reveal">
             <?php foreach ($noticias as $n): ?>
               <?php [$dia, $mes] = dia_mes($n['data_publicacao']); ?>
               <div class="news-item" data-search-content data-author="<?= e($n['rotulo']) ?>">
@@ -375,7 +375,7 @@
                   <option value="imigracao">Imigração</option>
                 </select>
               </div>
-              <div id="listaTopicos" data-api="<?= e(url('community')) ?>" data-profile-url="<?= e(url('auth/view')) ?>" data-csrf="<?= e($csrfToken) ?>" data-user-id="<?= (int)($_SESSION['user']['id'] ?? 0) ?>"><!-- tópicos do banco --></div>
+              <div id="listaTopicos" data-api="<?= e(url('community')) ?>" data-profile-url="<?= e(url('auth/view')) ?>" data-upload-base="<?= e(rtrim(url(''), '/')) ?>" data-csrf="<?= e($csrfToken) ?>" data-user-id="<?= (int)($_SESSION['user']['id'] ?? 0) ?>"><!-- tópicos do banco --></div>
               <p class="text-center text-soft p-4 mb-0 d-none" id="semTopicos">Nenhuma discussão encontrada.</p>
             </div>
           </div>

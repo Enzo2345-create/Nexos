@@ -53,9 +53,31 @@
   let topicos = [];
   const forum = $("#listaTopicos"), api = forum.dataset.api, csrf = forum.dataset.csrf, userId = Number(forum.dataset.userId || 0);
   async function request(path, data) {
-    const res = await fetch(path, data ? {method:"POST",body:new URLSearchParams(data)} : {cache:"no-store"});
+    const res = await fetch(path, data ? {method:"POST",body:(data instanceof FormData ? data : new URLSearchParams(data))} : {cache:"no-store"});
     const body = await res.json(); if (!res.ok) throw new Error(body.error || "A operação não foi concluída."); return body;
   }
+  const uploadBase = forum.dataset.uploadBase || "";
+  function figuraResposta(r) {
+    if (!r.imagem) return "";
+    const src = `${uploadBase}/${r.imagem}`, legenda = r.legenda || "";
+    return `<figure class="reply-figura"><button type="button" class="reply-img-btn" data-ampliar="${escapeHTML(src)}" data-legenda="${escapeHTML(legenda)}" aria-label="Ampliar imagem"><img src="${escapeHTML(src)}" alt="${escapeHTML(legenda || "Imagem enviada na resposta")}" loading="lazy"></button>${legenda ? `<figcaption>${escapeHTML(legenda)}</figcaption>` : ""}</figure>`;
+  }
+  function renderResposta(r) {
+    const meu = userId === Number(r.id_usuario), admin = document.body.dataset.role === "administrador";
+    const acoes = (meu || admin)
+      ? `${meu ? `<button class="btn btn-sm btn-link p-0 me-2" data-editar-resposta="${r.id_resposta}" data-message="${encodeURIComponent(r.mensagem)}" data-caption="${encodeURIComponent(r.legenda || "")}" data-tem-imagem="${r.imagem ? 1 : 0}">Editar</button>` : ""}<button class="btn btn-sm btn-link text-danger p-0" data-remover-resposta="${r.id_resposta}">Excluir</button>`
+      : "";
+    return `<article class="border-start border-3 ps-3 py-1"><div class="small"><a href="${forum.dataset.profileUrl}/${r.id_usuario}">${escapeHTML(r.nome_pessoa)}</a> · ${escapeHTML(r.criado_em)}</div><p class="mb-1">${escapeHTML(r.mensagem)}</p>${figuraResposta(r)}${acoes}</article>`;
+  }
+  // abrir = undefined alterna o painel; true/false força aberto/fechado
+  async function mostrarRespostas(id, abrir) {
+    const painel = forum.querySelector(`[data-replies="${id}"]`); if (!painel) return;
+    if (abrir === undefined) painel.classList.toggle("d-none"); else painel.classList.toggle("d-none", !abrir);
+    if (painel.classList.contains("d-none")) return;
+    const rows = await request(`${api}/replies/${id}`);
+    painel.querySelector("[data-reply-list]").innerHTML = rows.map(renderResposta).join("") || '<p class="small text-soft">Ainda não há respostas.</p>';
+  }
+
   async function carregarTopicos() {
     try { topicos=await request(api+"/index"); renderTopicos(); }
     catch(err) { forum.innerHTML=`<p class="p-4 text-soft">${escapeHTML(err.message)} Aplique database/requisitos.sql para ativar o fórum.</p>`; }
@@ -72,7 +94,7 @@
     $("#listaTopicos").innerHTML = lista.map((t, i) => {
       return `
         <div class="topic">
-          <div class="avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(t.autor))}</div>
+          ${t.foto ? `<img class="avatar avatar-photo" src="${escapeHTML(t.foto)}" alt="Foto de perfil de ${escapeHTML(t.autor)}">` : `<div class="avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(t.autor))}</div>`}
           <div class="flex-grow-1">
             <span class="badge-cat badge-${t.cat}">${CATEGORIAS[t.cat]}</span>
             <h4 class="mt-2">${escapeHTML(t.titulo)}</h4>
@@ -83,7 +105,7 @@
               <button class="btn btn-sm btn-raizes-outline" data-responder="${t.id}"><i class="bi bi-chat"></i> Ver e responder (${t.respostas})</button>
               ${userId === t.autorId ? `<button class="btn btn-sm btn-raizes-outline" data-editar="${t.id}">Editar</button><button class="btn btn-sm btn-outline-danger" data-remover="${t.id}">Remover</button>` : (document.body.dataset.role === "administrador" ? `<button class="btn btn-sm btn-outline-danger" data-remover="${t.id}">Moderar</button>` : "")}
             </div>
-            <div class="topic-replies d-none mt-3" data-replies="${t.id}"><div class="d-grid gap-2" data-reply-list></div>${userId?`<form class="mt-3 d-grid gap-2" data-reply-form="${t.id}"><input type="hidden" name="csrf" value="${csrf}"><label class="visually-hidden" for="reply-${t.id}">Sua resposta</label><textarea class="form-control" id="reply-${t.id}" name="message" rows="2" maxlength="3000" required placeholder="Escreva uma resposta respeitosa"></textarea><button class="btn btn-raizes btn-sm justify-self-start" type="submit">Responder</button></form>`:`<p class="small text-soft mb-0">Entre para responder.</p>`}</div>
+            <div class="topic-replies d-none mt-3" data-replies="${t.id}"><div class="d-grid gap-2" data-reply-list></div>${userId?`<form class="mt-3 d-grid gap-2" data-reply-form="${t.id}"><input type="hidden" name="csrf" value="${csrf}"><label class="visually-hidden" for="reply-${t.id}">Sua resposta</label><textarea class="form-control" id="reply-${t.id}" name="message" rows="2" maxlength="3000" required placeholder="Escreva uma resposta respeitosa"></textarea><div class="reply-anexo"><div class="d-flex flex-wrap align-items-center gap-2"><label class="btn-anexo" for="reply-img-${t.id}"><i class="bi bi-image" aria-hidden="true"></i> Adicionar imagem</label><input class="d-none" type="file" id="reply-img-${t.id}" name="image" accept="image/jpeg,image/png,image/webp" data-reply-image><button type="button" class="btn btn-sm btn-link p-0 d-none" data-reply-image-remove>Remover imagem</button><span class="small text-soft">JPG, PNG ou WEBP, até 3 MB</span></div><div class="reply-preview d-none" data-reply-preview><img src="" alt="Pré-visualização da imagem escolhida"><div><label class="visually-hidden" for="reply-cap-${t.id}">Legenda da imagem</label><input class="form-control" type="text" id="reply-cap-${t.id}" name="caption" maxlength="200" placeholder="Legenda da imagem (opcional)"></div></div></div><button class="btn btn-raizes btn-sm justify-self-start" type="submit">Responder</button></form>`:`<p class="small text-soft mb-0">Entre para responder.</p>`}</div>
           </div>
           <div class="topic-stats d-none d-sm-block"><strong>${t.respostas}</strong>respostas</div>
         </div>`;
@@ -116,12 +138,58 @@
     try {
       if(remove) { if(confirm(document.body.dataset.role==="administrador"?"Remover esta discussão pela moderação?":"Remover sua discussão?")){await request(`${api}/removeTopic/${remove.dataset.remover}`,{csrf}); await carregarTopicos();} return; }
       if(edit) { const t=topicos.find(x=>x.id===Number(edit.dataset.editar));const title=prompt("Editar título:",t.titulo);if(title===null)return;const message=prompt("Editar mensagem:",t.texto);if(message===null)return;await request(`${api}/updateTopic/${t.id}`,{csrf,title,message});await carregarTopicos();return; }
-      if(reply) { const id=reply.dataset.responder,panel=forum.querySelector(`[data-replies="${id}"]`);panel.classList.toggle("d-none");if(!panel.classList.contains("d-none")){const rows=await request(`${api}/replies/${id}`);panel.querySelector('[data-reply-list]').innerHTML=rows.map(r=>`<article class="border-start border-3 ps-3 py-1"><div class="small"><a href="${forum.dataset.profileUrl}/${r.id_usuario}">${escapeHTML(r.nome_pessoa)}</a> · ${escapeHTML(r.criado_em)}</div><p class="mb-1">${escapeHTML(r.mensagem)}</p>${userId===Number(r.id_usuario)||document.body.dataset.role==="administrador"?`${userId===Number(r.id_usuario)?`<button class="btn btn-sm btn-link p-0 me-2" data-editar-resposta="${r.id_resposta}" data-message="${encodeURIComponent(r.mensagem)}">Editar</button>`:""}<button class="btn btn-sm btn-link text-danger p-0" data-remover-resposta="${r.id_resposta}">Excluir</button>`:""}</article>`).join('')||'<p class="small text-soft">Ainda não há respostas.</p>'; } }
-      const editReply=e.target.closest('[data-editar-resposta]');if(editReply){const message=prompt('Edite sua resposta:',decodeURIComponent(editReply.dataset.message));if(message===null)return;await request(`${api}/updateReply/${editReply.dataset.editarResposta}`,{csrf,message});await carregarTopicos();return;}
+      if(reply) { await mostrarRespostas(reply.dataset.responder); return; }
+      const editReply=e.target.closest('[data-editar-resposta]');if(editReply){const message=prompt('Edite sua resposta:',decodeURIComponent(editReply.dataset.message));if(message===null)return;const dados={csrf,message};if(editReply.dataset.temImagem==='1'){const legenda=prompt('Edite a legenda da imagem (deixe vazio para remover a legenda):',decodeURIComponent(editReply.dataset.caption||''));if(legenda===null)return;dados.caption=legenda;}const topicoId=editReply.closest('[data-replies]').dataset.replies;await request(`${api}/updateReply/${editReply.dataset.editarResposta}`,dados);await carregarTopicos();await mostrarRespostas(topicoId,true);return;}
       const removeReply=e.target.closest('[data-remover-resposta]');if(removeReply&&confirm('Excluir esta resposta?')){await request(`${api}/removeReply/${removeReply.dataset.removerResposta}`,{csrf});removeReply.closest('article').remove();}
     } catch(err){aviso(err.message);}
   });
-  forum.addEventListener('submit',async e=>{const form=e.target.closest('[data-reply-form]');if(!form)return;e.preventDefault();try{await request(`${api}/reply/${form.dataset.replyForm}`,Object.fromEntries(new FormData(form)));await carregarTopicos();}catch(err){aviso(err.message);}});
+  forum.addEventListener('submit', async e => {
+    const form = e.target.closest('[data-reply-form]'); if (!form) return;
+    e.preventDefault();
+    const id = form.dataset.replyForm, botao = form.querySelector('[type="submit"]');
+    botao.disabled = true;
+    try {
+      await request(`${api}/reply/${id}`, new FormData(form));
+      await carregarTopicos();
+      await mostrarRespostas(id, true);
+      aviso("Resposta publicada.");
+    } catch (err) { aviso(err.message); } finally { botao.disabled = false; }
+  });
+
+  // Imagem anexada: escolher, pré-visualizar, remover e ampliar
+  function limparAnexo(form) {
+    const input = form.querySelector("[data-reply-image]"), prev = form.querySelector("[data-reply-preview]");
+    input.value = "";
+    const img = prev.querySelector("img"); if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); img.dataset.url = ""; } img.removeAttribute("src");
+    prev.querySelector("input").value = "";
+    prev.classList.add("d-none"); form.querySelector("[data-reply-image-remove]").classList.add("d-none");
+  }
+  forum.addEventListener("change", (e) => {
+    const input = e.target.closest("[data-reply-image]"); if (!input) return;
+    const form = input.closest("form"), file = input.files[0];
+    if (!file) { limparAnexo(form); return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { aviso("Use uma imagem JPG, PNG ou WEBP."); limparAnexo(form); return; }
+    if (file.size > 3 * 1024 * 1024) { aviso("A imagem deve ter até 3 MB."); limparAnexo(form); return; }
+    const prev = form.querySelector("[data-reply-preview]"), img = prev.querySelector("img");
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    img.dataset.url = URL.createObjectURL(file); img.src = img.dataset.url;
+    prev.classList.remove("d-none"); form.querySelector("[data-reply-image-remove]").classList.remove("d-none");
+  });
+  forum.addEventListener("click", (e) => {
+    const rem = e.target.closest("[data-reply-image-remove]");
+    if (rem) { limparAnexo(rem.closest("form")); return; }
+    const ampliar = e.target.closest("[data-ampliar]");
+    if (ampliar) abrirLightbox(ampliar.dataset.ampliar, ampliar.dataset.legenda);
+  });
+  function abrirLightbox(src, legenda) {
+    const ov = document.createElement("div");
+    ov.className = "lightbox"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Imagem ampliada");
+    ov.innerHTML = `<figure><img src="${escapeHTML(src)}" alt="${escapeHTML(legenda || "Imagem ampliada")}">${legenda ? `<figcaption>${escapeHTML(legenda)}</figcaption>` : ""}</figure><button type="button" class="lightbox-fechar" aria-label="Fechar">&times;</button>`;
+    const fechar = () => { ov.remove(); document.removeEventListener("keydown", aoTeclar); };
+    const aoTeclar = (ev) => { if (ev.key === "Escape") fechar(); };
+    ov.addEventListener("click", fechar); document.addEventListener("keydown", aoTeclar);
+    document.body.appendChild(ov);
+  }
 
   $("#buscaTopico").addEventListener("input", renderTopicos);
   $("#filtroTopico").addEventListener("change", renderTopicos);
@@ -143,7 +211,7 @@
     request(api + "/ranking").then(pessoas => { $("#ranking").innerHTML = pessoas.map((p, i) => `
       <div class="rank-item ${p.eu ? "fw-semibold" : ""}">
         <span class="rank-pos">${i + 1}</span>
-        <div class="avatar av-${(i % 4) + 1}" style="flex-basis:36px;width:36px;height:36px;font-size:.8rem">${escapeHTML(iniciais(p.nome_pessoa))}</div>
+        ${p.foto ? `<img class="avatar rank-avatar avatar-photo" src="${escapeHTML(p.foto)}" alt="Foto de perfil de ${escapeHTML(p.nome_pessoa)}">` : `<div class="avatar rank-avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(p.nome_pessoa))}</div>`}
         <span class="flex-grow-1 small">${escapeHTML(p.nome_pessoa)}</span>
         <span class="points-pill">${p.pontos}</span>
       </div>`).join("") || '<p class="text-soft small">Participe para aparecer no ranking semanal.</p>'; }).catch(()=>{});
@@ -210,7 +278,7 @@
     bootstrap.Modal.getOrCreateInstance(modalEl).hide();
   });
 
-  async function carregarResenhas(id) {
+  async function carregarResenhas(id, destaqueId = null) {
     try {
       const rows=await request(`${$("#painelResenhas").dataset.api}/reviews/${id}`);
       const panel=$("#painelResenhas"), me=Number(panel.dataset.userId), admin=panel.dataset.role==="administrador";

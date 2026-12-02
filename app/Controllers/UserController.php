@@ -2,6 +2,7 @@
 namespace App\Controllers;
 
 use App\Models\User;
+use App\Models\Database;
 use App\Validators\UserValidator;
 
 class UserController {
@@ -10,6 +11,7 @@ class UserController {
         $this->render('users/index', [
             'title' => 'Usuários',
             'users' => User::all(),
+            'csrf' => $this->csrfToken(),
         ]);
     }
     public function show(string $id = ''): void {
@@ -67,6 +69,63 @@ class UserController {
         }
         User::create($input);
         header('Location: ' . url('user/index'));
+        exit;
+    }
+    public function deleteAccount(string $id = ''): void {
+        $this->requireAdmin();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit('Método não permitido');
+        }
+        $this->checkCsrf();
+        $targetId = (int) $id;
+        $currentId = (int) ($_SESSION['user']['id'] ?? 0);
+        if ($targetId < 1 || $targetId === $currentId) {
+            http_response_code(422);
+            exit('Não é possível excluir esta conta por esta tela.');
+        }
+        $db = Database::connect();
+        $db->beginTransaction();
+        try {
+            $check = $db->prepare(
+                'SELECT p.foto_de_perfil FROM Pessoa p
+                 WHERE p.id_pessoa=? AND p.ativo=1 AND p.eh_admin=0
+                 FOR UPDATE'
+            );
+            $check->execute([$targetId]);
+            $account = $check->fetch();
+            if (!$account) {
+                $db->rollBack();
+                http_response_code(404);
+                exit('Usuário não encontrado ou não pode ser excluído.');
+            }
+            $replyPhotos = [];
+            if ($db->query("SHOW COLUMNS FROM Resposta LIKE 'imagem'")->fetch()) {
+                $images = $db->prepare(
+                    'SELECT imagem FROM Resposta
+                     WHERE imagem IS NOT NULL AND (id_usuario=? OR id_topico IN
+                       (SELECT id_topico FROM Topico WHERE id_usuario=?))'
+                );
+                $images->execute([$targetId, $targetId]);
+                $replyPhotos = $images->fetchAll(\PDO::FETCH_COLUMN);
+            }
+            $delete = $db->prepare('DELETE FROM Pessoa WHERE id_pessoa=?');
+            $delete->execute([$targetId]);
+            if ($delete->rowCount() !== 1) {
+                throw new \RuntimeException('A conta não foi excluída.');
+            }
+            $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        }
+        $photos = array_unique(array_merge([$account['foto_de_perfil'] ?? ''], $replyPhotos));
+        foreach ($photos as $photo) {
+            if (preg_match('#^uploads/(avatars|respostas)/[a-f0-9]{32}\.(jpg|png|webp)$#', $photo)) {
+                @unlink(__DIR__ . '/../../public/' . $photo);
+            }
+        }
+        header('Location: ' . url('user/index?excluida=1'));
         exit;
     }
     private function csrfToken(): string {

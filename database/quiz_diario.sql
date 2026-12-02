@@ -2,16 +2,9 @@ USE nexos;
 
 ALTER TABLE Quiz ADD COLUMN fonte VARCHAR(600) NULL AFTER correta;
 
-CREATE TABLE IF NOT EXISTS QuizRotacao (
-  id TINYINT PRIMARY KEY,
-  atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-INSERT IGNORE INTO QuizRotacao(id) VALUES (1);
-
-CREATE TABLE IF NOT EXISTS QuizUso (
-  id_quiz INT PRIMARY KEY,
-  data_uso DATE NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- Controle do sorteio: a data da última vez que a pergunta foi usada (vazio = ainda não usada neste ciclo).
+-- Substitui as antigas tabelas QuizUso e QuizRotacao (a trava do sorteio agora é feita no PHP, com GET_LOCK).
+ALTER TABLE Quiz ADD COLUMN ultimo_uso DATE NULL;
 
 CREATE TABLE IF NOT EXISTS QuizDiario (
   data_quiz DATE NOT NULL,
@@ -39,7 +32,7 @@ CREATE TABLE IF NOT EXISTS QuizResposta (
   respondida_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_usuario, data_quiz, id_quiz),
   CONSTRAINT fk_quiz_resposta_usuario FOREIGN KEY (id_usuario)
-    REFERENCES Usuario(id_pessoa) ON DELETE CASCADE,
+    REFERENCES Pessoa(id_pessoa) ON DELETE CASCADE,
   CONSTRAINT fk_quiz_resposta_diario FOREIGN KEY (data_quiz, id_quiz)
     REFERENCES QuizDiario(data_quiz, id_quiz) ON DELETE CASCADE,
   CHECK (escolha BETWEEN 0 AND 3)

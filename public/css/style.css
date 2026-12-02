@@ -311,6 +311,8 @@ h1, h2, h3, h4, h5, .font-display {
   flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   font-weight: 700; font-size: .95rem; border: 2px solid var(--rz-ink);
 }
+.avatar-photo { display: block; object-fit: cover; object-position: center; }
+.rank-avatar { flex-basis: 36px; width: 36px; height: 36px; font-size: .8rem; }
 .av-1 { background: var(--rz-maroon); color: var(--rz-cream); }
 .av-2 { background: var(--rz-gold); color: var(--rz-ink); }
 .av-3 { background: var(--rz-rust); color: var(--rz-cream); }
@@ -322,6 +324,7 @@ h1, h2, h3, h4, h5, .font-display {
 .rank-item:last-child { border-bottom: 0; }
 .rank-pos { font-family: var(--rz-font-display); width: 26px; font-size: 1.2rem; color: var(--rz-orange); }
 .rank-item .points-pill { background: var(--rz-ink); color: var(--rz-cream); border-color: var(--rz-ink); }
+.topic-meta .btn { --bs-btn-padding-x: .65rem; --bs-btn-padding-y: .35rem; --bs-btn-font-size: .78rem; letter-spacing: .04em; }
 
 .rules li { display: flex; gap: .6rem; }
 .rules li::before { content: "✷"; color: var(--rz-orange); }
@@ -475,7 +478,38 @@ h1, h2, h3, h4, h5, .font-display {
 /* ---------- Notícias: dois destaques empilhados ---------- */
 .news-featured { background: repeating-linear-gradient(45deg, rgba(232, 176, 75, .14) 0 2px, transparent 2px 16px), var(--rz-maroon); }
 .news-featured-col { display: flex; flex-direction: column; gap: 1.75rem; }
-.news-featured-col .news-featured { flex: 1 1 0; min-height: 300px; }
-.news-featured-col .news-featured .content { height: 100%; min-height: 300px; padding: 1.5rem 1.75rem; }
-.news-featured-col .news-featured h3 { font-size: 1.45rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.news-featured-col .news-featured { flex: 1 1 0; min-height: 280px; }
+.news-featured-col .news-featured .content { height: 100%; min-height: 280px; padding: 1.4rem 1.6rem; }
+.news-featured-col .news-featured h3 { font-size: 1.35rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .news-featured-col .news-featured p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* ---------- Notícias: 4 destaques com foto; nome da fonte e texto legíveis sobre a imagem ---------- */
+.news-featured-col { gap: 1.5rem; }
+.news-featured-col .news-featured .overlay { background: linear-gradient(180deg, rgba(36, 18, 11, 0) 5%, rgba(36, 18, 11, .72) 42%, rgba(36, 18, 11, .96) 100%); }
+.news-featured-col .news-featured .badge-cat {
+  background: var(--rz-gold); color: var(--rz-ink); padding: .32rem .8rem;
+  font-size: .72rem; letter-spacing: .14em; box-shadow: 2px 2px 0 var(--rz-ink);
+}
+.news-featured-col .news-featured h3,
+.news-featured-col .news-featured p { text-shadow: 0 1px 6px rgba(0, 0, 0, .65); }
+.news-featured-col .news-featured p { opacity: 1 !important; color: rgba(250, 240, 225, .95); }
+
+/* ---------- Imagens (e legendas) nas respostas do fórum ---------- */
+.reply-anexo { display: grid; gap: .6rem; }
+.btn-anexo { display: inline-flex; align-items: center; gap: .4rem; height: 2.25rem; padding: 0 .9rem; margin: 0; cursor: pointer;
+  font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rz-ink);
+  background: transparent; border: 2px solid var(--rz-ink); transition: background-color .15s ease, color .15s ease; }
+.btn-anexo:hover, .btn-anexo:focus-within { background: var(--rz-ink); color: var(--rz-cream); }
+.reply-preview { display: grid; grid-template-columns: 120px 1fr; gap: .75rem; align-items: start;
+  padding: .6rem; background: var(--rz-paper); border: 2px solid var(--rz-ink); }
+.reply-preview img { width: 120px; height: 90px; object-fit: cover; border: 2px solid var(--rz-ink); }
+.reply-figura { margin: .5rem 0; max-width: 460px; }
+.reply-img-btn { display: block; padding: 0; border: 2px solid var(--rz-ink); background: var(--rz-paper); cursor: zoom-in; box-shadow: 3px 3px 0 var(--rz-ink); }
+.reply-img-btn img { display: block; width: 100%; max-height: 340px; object-fit: cover; }
+.reply-figura figcaption { margin-top: .4rem; font-size: .85rem; font-style: italic; color: var(--rz-ink-soft); }
+.lightbox { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+  padding: 2rem; background: rgba(20, 10, 6, .88); cursor: zoom-out; }
+.lightbox figure { margin: 0; max-width: min(1100px, 100%); text-align: center; }
+.lightbox img { max-width: 100%; max-height: 80vh; border: 3px solid var(--rz-cream); }
+.lightbox figcaption { margin-top: .8rem; color: var(--rz-cream); font-size: 1rem; }
+.lightbox-fechar { position: absolute; top: .8rem; right: 1.2rem; font-size: 2.4rem; line-height: 1; color: var(--rz-cream); background: none; border: 0; }
+@media (max-width: 575.98px) { .reply-preview { grid-template-columns: 1fr; } .reply-preview img { width: 100%; height: 160px; } }

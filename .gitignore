@@ -2,3 +2,6 @@ config/database.php
 storage/
 public/uploads/avatars/*
 !public/uploads/avatars/.gitkeep
+public/uploads/respostas/*
+!public/uploads/respostas/.gitkeep
+!public/uploads/respostas/.htaccess

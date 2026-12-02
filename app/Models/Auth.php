@@ -12,7 +12,48 @@ class Auth
         return (bool) $stmt->fetchColumn();
     }
 
-    public static function createUser(array $data): int
+    // ---------------------------------------------------------------- códigos de administrador
+
+    /** Cria a tabela dos códigos (só guarda o hash SHA-256: o código em si nunca fica salvo). */
+    public static function ensureAdminCodeTable(): void
+    {
+        Database::connect()->exec(
+            'CREATE TABLE IF NOT EXISTS CodigoAdministrador (
+                id_codigo INT AUTO_INCREMENT PRIMARY KEY,
+                codigo_hash CHAR(64) NOT NULL UNIQUE,
+                usado_por INT NULL,
+                usado_em DATETIME NULL,
+                criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT fk_codigo_admin_pessoa FOREIGN KEY (usado_por) REFERENCES pessoa(id_pessoa) ON DELETE SET NULL
+            ) CHARACTER SET utf8mb4'
+        );
+    }
+
+    /** Deixa o código em letras maiúsculas e números, sem hífens ou espaços. */
+    public static function normalizeAdminCode(string $code): string
+    {
+        return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code));
+    }
+
+    public static function hashAdminCode(string $normalizedCode): string
+    {
+        return hash('sha256', $normalizedCode);
+    }
+
+    /** O código existe e ainda não foi usado? */
+    public static function adminCodeAvailable(string $hash): bool
+    {
+        $stmt = Database::connect()->prepare('SELECT 1 FROM CodigoAdministrador WHERE codigo_hash = ? AND usado_por IS NULL LIMIT 1');
+        $stmt->execute([$hash]);
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /**
+     * Cria a conta. Com $adminCodeHash, a conta já nasce administradora: o código é consumido na mesma transação
+     * (se outra pessoa usou o código no mesmo instante, nada é criado e lança DomainException).
+     */
+    public static function createUser(array $data, ?string $adminCodeHash = null): int
     {
         $db = Database::connect();
         $db->beginTransaction();
@@ -32,8 +73,15 @@ class Auth
             ]);
             $id = (int) $db->lastInsertId();
 
-            $stmt = $db->prepare('INSERT INTO usuario (id_pessoa) VALUES (?)');
-            $stmt->execute([$id]);
+            if ($adminCodeHash !== null) {
+                $stmt = $db->prepare('UPDATE CodigoAdministrador SET usado_por = ?, usado_em = NOW() WHERE codigo_hash = ? AND usado_por IS NULL');
+                $stmt->execute([$id, $adminCodeHash]);
+                if ($stmt->rowCount() !== 1) {
+                    throw new \DomainException('codigo_admin_invalido');
+                }
+                $stmt = $db->prepare('UPDATE pessoa SET eh_admin = 1 WHERE id_pessoa = ?');
+                $stmt->execute([$id]);
+            }
             $db->commit();
 
             return $id;
@@ -48,12 +96,10 @@ class Auth
     public static function findByEmail(string $email): ?array
     {
         $stmt = Database::connect()->prepare(
-            'SELECT p.id_pessoa, p.nome_pessoa, p.nome_usuario, p.email, p.senha, u.foto_de_perfil,
-                    CASE WHEN a.id_pessoa IS NOT NULL THEN "administrador" ELSE "usuario" END AS role
+            'SELECT p.id_pessoa, p.nome_pessoa, p.nome_usuario, p.email, p.senha, p.foto_de_perfil,
+                    CASE WHEN p.eh_admin = 1 THEN "administrador" ELSE "usuario" END AS role
              FROM pessoa p
-             LEFT JOIN usuario u ON u.id_pessoa = p.id_pessoa
-             LEFT JOIN administrador a ON a.id_pessoa = p.id_pessoa
-             WHERE p.email = ? AND p.ativo = 1 AND (u.id_pessoa IS NOT NULL OR a.id_pessoa IS NOT NULL)
+             WHERE p.email = ? AND p.ativo = 1
              LIMIT 1'
         );
         $stmt->execute([$email]);
@@ -79,7 +125,7 @@ class Auth
     public static function updateProfilePhoto(int $userId, string $photoPath): void
     {
         $stmt = Database::connect()->prepare(
-            'UPDATE usuario SET foto_de_perfil = ? WHERE id_pessoa = ?'
+            'UPDATE pessoa SET foto_de_perfil = ? WHERE id_pessoa = ?'
         );
         $stmt->execute([$photoPath, $userId]);
     }
@@ -108,7 +154,7 @@ class Auth
 
     public static function publicProfile(int $id): ?array
     {
-        $stmt = Database::connect()->prepare('SELECT p.id_pessoa,p.nome_pessoa,p.nome_usuario,p.email,p.cpf,p.dt_nasc,u.foto_de_perfil FROM Pessoa p JOIN Usuario u USING(id_pessoa) WHERE p.id_pessoa=? AND p.ativo=1');
+        $stmt = Database::connect()->prepare('SELECT p.id_pessoa,p.nome_pessoa,p.nome_usuario,p.email,p.cpf,p.dt_nasc,p.foto_de_perfil FROM Pessoa p WHERE p.id_pessoa=? AND p.ativo=1');
         $stmt->execute([$id]);
         return $stmt->fetch() ?: null;
     }

@@ -90,6 +90,8 @@ class AuthController
             'birth_date' => trim($_POST['birth_date'] ?? ''),
         ];
         $errors = [];
+        $adminCode = trim($_POST['admin_code'] ?? '');
+        $adminHash = null;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $this->checkCsrf();
@@ -122,21 +124,56 @@ class AuthController
                 $errors['duplicate'] = 'Este e-mail ou CPF já está cadastrado.';
             }
 
+            // Código de administrador (opcional): até 5 erros a cada 15 minutos por navegador
+            if ($adminCode !== '') {
+                $falhas = array_filter($_SESSION['admin_code_falhas'] ?? [], static fn ($t) => $t > time() - 900);
+                if (count($falhas) >= 5) {
+                    $errors['admin_code'] = 'Muitas tentativas com código inválido. Aguarde alguns minutos e tente de novo.';
+                } else {
+                    $adminHash = Auth::hashAdminCode(Auth::normalizeAdminCode($adminCode));
+                    try {
+                        Auth::ensureAdminCodeTable();
+                        $disponivel = Auth::adminCodeAvailable($adminHash);
+                    } catch (\Throwable $e) {
+                        error_log('[nexos] código de administrador: ' . $e->getMessage());
+                        $disponivel = false;
+                    }
+                    if (!$disponivel) {
+                        $falhas[] = time();
+                        $errors['admin_code'] = 'Código de administrador inválido ou já utilizado.';
+                        $adminHash = null;
+                    }
+                }
+                $_SESSION['admin_code_falhas'] = array_values($falhas);
+            }
+
             if (!$errors) {
                 $photo = $this->storePhoto($_FILES['photo'] ?? null, false);
-                $id = Auth::createUser($input + ['password' => $password]);
-                if ($photo) Auth::updateProfilePhoto($id, $photo);
-                session_regenerate_id(true);
-                $_SESSION['user'] = [
-                    'id' => $id,
-                    'name' => $input['name'],
-                    'username' => $input['username'],
-                    'email' => $input['email'],
-                    'role' => 'usuario',
-                    'photo' => $photo,
-                ];
-                header('Location: ' . url('home/index'));
-                exit;
+                $id = null;
+                try {
+                    $id = Auth::createUser($input + ['password' => $password], $adminHash);
+                } catch (\DomainException $e) { // alguém usou o código no mesmo instante
+                    $errors['admin_code'] = 'Código de administrador inválido ou já utilizado.';
+                    if ($photo) {
+                        @unlink(__DIR__ . '/../../public/' . $photo);
+                    }
+                }
+
+                if ($id !== null) {
+                    if ($photo) Auth::updateProfilePhoto($id, $photo);
+                    session_regenerate_id(true);
+                    $_SESSION['user'] = [
+                        'id' => $id,
+                        'name' => $input['name'],
+                        'username' => $input['username'],
+                        'email' => $input['email'],
+                        'role' => $adminHash !== null ? 'administrador' : 'usuario',
+                        'photo' => $photo,
+                    ];
+                    unset($_SESSION['admin_code_falhas']);
+                    header('Location: ' . url('home/index'));
+                    exit;
+                }
             }
 
             http_response_code(422);
@@ -146,6 +183,7 @@ class AuthController
             'title' => 'Criar conta | Nexos',
             'errors' => $errors,
             'old' => $input,
+            'adminCode' => $adminCode,
             'csrf' => $this->csrfToken(),
         ]);
     }

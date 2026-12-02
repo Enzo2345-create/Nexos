@@ -1,0 +1,148 @@
+/* =========================================================
+   Acessibilidade — Nexos
+   - Barra flutuante (A-, A+, alto contraste)
+   - Modo de alto contraste (classe .alto-contraste no <html>)
+   O tamanho da letra é controlado pelo JS (font-size do <html>),
+   e todo o site usa rem, então tudo cresce junto.
+   ========================================================= */
+
+/* ---------- Barra flutuante ---------- */
+.a11y {
+  position: fixed; left: 1rem; bottom: 1rem; z-index: 1080;
+  font-family: var(--rz-font-body, system-ui, sans-serif);
+}
+.a11y-toggle {
+  width: 3.25rem; height: 3.25rem; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  font-size: 1.7rem; line-height: 1;
+  color: var(--rz-cream, #faf1e6); background: var(--rz-maroon, #5e2014);
+  border: 2px solid var(--rz-ink, #24120b); box-shadow: 3px 3px 0 var(--rz-ink, #24120b);
+}
+.a11y-toggle:hover { background: var(--rz-maroon-dark, #461509); }
+
+.a11y-panel {
+  position: absolute; left: 0; bottom: calc(100% + .6rem);
+  width: 16rem; max-width: calc(100vw - 2rem);
+  padding: 1rem; color: var(--rz-ink, #24120b);
+  background: var(--rz-paper, #fff8ef);
+  border: 2px solid var(--rz-ink, #24120b); box-shadow: 5px 5px 0 var(--rz-ink, #24120b);
+}
+.a11y-panel[hidden] { display: none; }
+.a11y-title {
+  margin: 0 0 .75rem; font-size: .75rem; font-weight: 700;
+  letter-spacing: .18em; text-transform: uppercase;
+}
+.a11y-group { margin-bottom: .75rem; }
+.a11y-label { display: block; margin-bottom: .35rem; font-size: .85rem; font-weight: 700; }
+.a11y-row { display: flex; align-items: stretch; gap: .4rem; }
+.a11y-btn {
+  flex: 1; min-height: 2.5rem; padding: .35rem .6rem; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  font-family: inherit; font-size: .9rem; font-weight: 700; line-height: 1.1;
+  color: var(--rz-ink, #24120b); background: #fff;
+  border: 2px solid var(--rz-ink, #24120b);
+}
+.a11y-btn:hover { background: var(--rz-sand, #f3e2cc); }
+.a11y-btn[aria-pressed="true"] { color: var(--rz-cream, #faf1e6); background: var(--rz-maroon, #5e2014); }
+.a11y-btn:disabled { opacity: .45; cursor: not-allowed; }
+.a11y-valor {
+  min-width: 3.4rem; display: grid; place-items: center;
+  font-size: .9rem; font-weight: 700;
+}
+.a11y-reset {
+  width: 100%; margin: 0; background: transparent; border-style: dashed;
+}
+
+.a11y :focus-visible, .a11y-btn:focus-visible {
+  outline: 3px solid var(--rz-orange, #d0731f); outline-offset: 2px;
+}
+
+/* Em telas pequenas o VLibras fica à direita; a barra fica à esquerda. */
+@media (max-width: 575.98px) {
+  .a11y { left: .6rem; bottom: .6rem; }
+}
+
+/* =========================================================
+   ALTO CONTRASTE
+   Fundo preto, texto branco, links e controles em amarelo.
+   Não afeta o widget do VLibras (div com atributo "vw").
+   ========================================================= */
+html.alto-contraste,
+html.alto-contraste body {
+  background: #000 !important;
+  color: #fff !important;
+}
+
+html.alto-contraste body > *:not([vw]),
+html.alto-contraste body > *:not([vw]) * {
+  background-color: #000 !important;
+  color: #fff !important;
+  border-color: #fff !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transition: none !important;
+}
+
+/* Links */
+html.alto-contraste body > *:not([vw]) a,
+html.alto-contraste body > *:not([vw]) a * {
+  color: #ffd400 !important;
+  text-decoration: underline !important;
+}
+html.alto-contraste body > *:not([vw]) a:hover,
+html.alto-contraste body > *:not([vw]) a:hover * {
+  color: #fff !important;
+}
+
+/* Botões e controles interativos */
+html.alto-contraste body > *:not([vw]) button,
+html.alto-contraste body > *:not([vw]) .btn,
+html.alto-contraste body > *:not([vw]) [role="button"] {
+  color: #ffd400 !important;
+  border: 2px solid #ffd400 !important;
+}
+html.alto-contraste body > *:not([vw]) button:hover,
+html.alto-contraste body > *:not([vw]) .btn:hover {
+  background-color: #ffd400 !important;
+  color: #000 !important;
+}
+html.alto-contraste body > *:not([vw]) .a11y-btn[aria-pressed="true"] {
+  background-color: #ffd400 !important;
+  color: #000 !important;
+}
+html.alto-contraste body > *:not([vw]) .a11y-btn[aria-pressed="true"] * {
+  background-color: transparent !important;
+  color: #000 !important;
+}
+
+/* Campos de formulário */
+html.alto-contraste body > *:not([vw]) input,
+html.alto-contraste body > *:not([vw]) textarea,
+html.alto-contraste body > *:not([vw]) select {
+  color: #fff !important;
+  border: 2px solid #fff !important;
+}
+html.alto-contraste ::placeholder { color: #ddd !important; opacity: 1; }
+
+/* Foco bem visível */
+html.alto-contraste *:focus-visible {
+  outline: 3px solid #ffd400 !important;
+  outline-offset: 2px !important;
+}
+
+/* Imagens de destaque: o texto fica sobre um degradê escuro, sem esconder a foto */
+html.alto-contraste body > *:not([vw]) .news-featured .overlay,
+html.alto-contraste body > *:not([vw]) .news-featured .content {
+  background-color: transparent !important;
+}
+html.alto-contraste body > *:not([vw]) .news-featured .overlay {
+  background-image: linear-gradient(180deg, rgba(0,0,0,0) 5%, rgba(0,0,0,.85) 45%, #000 100%) !important;
+}
+
+/* Imagens de avatar e fotos continuam visíveis */
+html.alto-contraste img { filter: none !important; opacity: 1 !important; }
+
+/* Respeita quem pede menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+}

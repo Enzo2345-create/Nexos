@@ -44,7 +44,7 @@ $cores = ['av-1', 'av-2', 'av-3', 'av-4'];
           <div class="col-lg-9">
             <h1>Sobre <em>nós</em></h1>
             <p class="lead">
-              O Nexos nasceu como Projeto Integrador I do Curso Técnico em Informática para Internet do
+              O Nexos nasceu como Projeto Interdisciplinar do Curso Técnico em Informática para Internet do
               IF Baiano, Campus Guanambi. Somos quatro estudantes que quiseram usar a tecnologia para abrir um
               espaço de conversa, leitura e aprendizado sobre a diversidade étnico-racial do Brasil, com respeito e escuta.
             </p>

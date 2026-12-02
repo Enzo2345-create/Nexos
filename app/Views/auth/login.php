@@ -17,7 +17,6 @@
             <button class="btn btn-raizes w-100" type="submit">Entrar</button>
         </form>
         <p class="mt-3 mb-0">Ainda não tem conta? <a href="<?= url('auth/register') ?>">Cadastre-se</a>.</p>
-        <p class="mt-2 mb-0">Desativou sua conta? <a href="<?= url('auth/reactivate') ?>">Reativar conta</a>.</p>
         <a class="d-inline-block mt-3" href="<?= url('home/index') ?>">Voltar ao início</a>
     </div>
 </main>

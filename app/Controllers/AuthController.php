@@ -160,7 +160,10 @@ class AuthController
                 }
 
                 if ($id !== null) {
-                    if ($photo) Auth::updateProfilePhoto($id, $photo);
+                    if ($photo) {
+                        Auth::updateProfilePhoto($id, $photo);
+                        \App\Services\ImageStore::persist($photo); // cópia no banco: aparece em todos os computadores
+                    }
                     session_regenerate_id(true);
                     $_SESSION['user'] = [
                         'id' => $id,
@@ -242,8 +245,13 @@ class AuthController
         }
 
         $relativePath = 'uploads/avatars/' . $filename;
+        $fotoAntiga = $_SESSION['user']['photo'] ?? null;
         Auth::updateProfilePhoto((int) $_SESSION['user']['id'], $relativePath);
+        \App\Services\ImageStore::persist($relativePath); // cópia no banco: aparece em todos os computadores
         $_SESSION['user']['photo'] = $relativePath;
+        if ($fotoAntiga && $fotoAntiga !== $relativePath) {
+            \App\Services\ImageStore::remove($fotoAntiga);
+        }
         header('Location: ' . url('home/index'));
         exit;
     }

@@ -15,6 +15,14 @@ spl_autoload_register(function (string $class) {
 
 require __DIR__ . '/../app/helpers.php';
 
+// Imagens enviadas (fotos de perfil, imagens das respostas): se o arquivo não existe neste computador,
+// entrega a cópia guardada no banco (assim todos os computadores veem as mesmas imagens).
+$caminhoRequisicao = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+if (preg_match('#(uploads/(?:avatars|respostas)/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp))$#i', $caminhoRequisicao, $m)) {
+    \App\Services\ImageStore::serve($m[1]);
+    exit;
+}
+
 $url = explode('/', trim(($_GET['url'] ?? '') ?: 'home/index', '/'));
 
 $controller = 'App\\Controllers\\' . ucfirst($url[0]) . 'Controller';
@@ -30,10 +38,28 @@ if (
     exit('Página não encontrada');
 }
 
+// As rotas da comunidade respondem em JSON: um erro (ou aviso do PHP) nunca pode devolver uma página HTML.
+$respostaJson = ($url[0] ?? '') === 'community';
+if ($respostaJson) {
+    ini_set('display_errors', '0');
+}
+
 try {
     (new $controller())->$method(...$params);
-} catch (PDOException $e) {
+} catch (Throwable $e) {
     error_log('[nexos] ' . $e->getMessage());
+    if ($respostaJson) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(
+            ['error' => ($e instanceof PDOException ? 'Erro no banco de dados: ' : 'Erro no servidor: ') . mb_substr($e->getMessage(), 0, 200)],
+            JSON_UNESCAPED_UNICODE
+        );
+        exit;
+    }
+    if (!$e instanceof PDOException) {
+        throw $e;
+    }
     http_response_code(503);
     echo '<!DOCTYPE html><html lang="pt-BR"><meta charset="UTF-8"><title>Banco indisponível</title>'
         . '<body style="font-family:sans-serif;max-width:560px;margin:15vh auto;padding:0 1rem">'

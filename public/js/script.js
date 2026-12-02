@@ -53,8 +53,15 @@
   let topicos = [];
   const forum = $("#listaTopicos"), api = forum.dataset.api, csrf = forum.dataset.csrf, userId = Number(forum.dataset.userId || 0);
   async function request(path, data) {
-    const res = await fetch(path, data ? {method:"POST",body:(data instanceof FormData ? data : new URLSearchParams(data))} : {cache:"no-store"});
-    const body = await res.json(); if (!res.ok) throw new Error(body.error || "A operação não foi concluída."); return body;
+    let res;
+    try { res = await fetch(path, data ? {method:"POST",body:(data instanceof FormData ? data : new URLSearchParams(data))} : {cache:"no-store"}); }
+    catch (_) { throw new Error("Sem conexão com o servidor. Confira se o Apache e o MySQL estão ligados."); }
+    const texto = await res.text();
+    let body = null;
+    try { body = JSON.parse(texto); } catch (_) { /* a resposta não veio em JSON */ }
+    if (body === null) throw new Error(`O servidor devolveu uma resposta inesperada (HTTP ${res.status}). O erro real está no error.log do Apache, nas linhas com [nexos].`);
+    if (!res.ok) throw new Error(body.error || "A operação não foi concluída.");
+    return body;
   }
   const uploadBase = forum.dataset.uploadBase || "";
   function figuraResposta(r) {
@@ -65,7 +72,7 @@
   function renderResposta(r) {
     const meu = userId === Number(r.id_usuario), admin = document.body.dataset.role === "administrador";
     const acoes = (meu || admin)
-      ? `${meu ? `<button class="btn btn-sm btn-link p-0 me-2" data-editar-resposta="${r.id_resposta}" data-message="${encodeURIComponent(r.mensagem)}" data-caption="${encodeURIComponent(r.legenda || "")}" data-tem-imagem="${r.imagem ? 1 : 0}">Editar</button>` : ""}<button class="btn btn-sm btn-link text-danger p-0" data-remover-resposta="${r.id_resposta}">Excluir</button>`
+      ? `${meu ? `<button class="btn btn-sm btn-link p-0 me-2" data-editar-resposta="${r.id_resposta}" data-message="${encodeURIComponent(r.mensagem)}" data-caption="${encodeURIComponent(r.legenda || "")}" data-tem-imagem="${r.imagem ? 1 : 0}" data-imagem="${escapeHTML(r.imagem ? `${uploadBase}/${r.imagem}` : "")}">Editar</button>` : ""}<button class="btn btn-sm btn-link text-danger p-0" data-remover-resposta="${r.id_resposta}">Excluir</button>`
       : "";
     return `<article class="border-start border-3 ps-3 py-1"><div class="small"><a href="${forum.dataset.profileUrl}/${r.id_usuario}">${escapeHTML(r.nome_pessoa)}</a> · ${escapeHTML(r.criado_em)}</div><p class="mb-1">${escapeHTML(r.mensagem)}</p>${figuraResposta(r)}${acoes}</article>`;
   }
@@ -137,9 +144,9 @@
     const reply=e.target.closest("[data-responder]"), remove=e.target.closest("[data-remover]"), edit=e.target.closest("[data-editar]");
     try {
       if(remove) { if(confirm(document.body.dataset.role==="administrador"?"Remover esta discussão pela moderação?":"Remover sua discussão?")){await request(`${api}/removeTopic/${remove.dataset.remover}`,{csrf}); await carregarTopicos();} return; }
-      if(edit) { const t=topicos.find(x=>x.id===Number(edit.dataset.editar));const title=prompt("Editar título:",t.titulo);if(title===null)return;const message=prompt("Editar mensagem:",t.texto);if(message===null)return;await request(`${api}/updateTopic/${t.id}`,{csrf,title,message});await carregarTopicos();return; }
+      if(edit) { const t=topicos.find(x=>x.id===Number(edit.dataset.editar)); if(t) abrirEdicaoTopico(t); return; }
       if(reply) { await mostrarRespostas(reply.dataset.responder); return; }
-      const editReply=e.target.closest('[data-editar-resposta]');if(editReply){const message=prompt('Edite sua resposta:',decodeURIComponent(editReply.dataset.message));if(message===null)return;const dados={csrf,message};if(editReply.dataset.temImagem==='1'){const legenda=prompt('Edite a legenda da imagem (deixe vazio para remover a legenda):',decodeURIComponent(editReply.dataset.caption||''));if(legenda===null)return;dados.caption=legenda;}const topicoId=editReply.closest('[data-replies]').dataset.replies;await request(`${api}/updateReply/${editReply.dataset.editarResposta}`,dados);await carregarTopicos();await mostrarRespostas(topicoId,true);return;}
+      const editReply=e.target.closest('[data-editar-resposta]');if(editReply){abrirEdicaoResposta(editReply);return;}
       const removeReply=e.target.closest('[data-remover-resposta]');if(removeReply&&confirm('Excluir esta resposta?')){await request(`${api}/removeReply/${removeReply.dataset.removerResposta}`,{csrf});removeReply.closest('article').remove();}
     } catch(err){aviso(err.message);}
   });
@@ -194,16 +201,91 @@
   $("#buscaTopico").addEventListener("input", renderTopicos);
   $("#filtroTopico").addEventListener("change", renderTopicos);
 
-  $("#formTopico").addEventListener("submit", (e) => {
+  $("#formTopico").addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
     if (!form.checkValidity()) { form.classList.add("was-validated"); return; }
     if(!userId){aviso("Entre na sua conta para publicar.");return;}
+    if (edicaoTopicoId !== null) { // modo edição
+      const botao = $("#topicoEnviar"); botao.disabled = true;
+      try {
+        await request(`${api}/updateTopic/${edicaoTopicoId}`, {csrf, title: $("#topicoTitulo").value.trim(), message: $("#topicoTexto").value.trim(), category: $("#topicoCategoria").value});
+        bootstrap.Modal.getInstance($("#modalTopico")).hide();
+        await carregarTopicos();
+        aviso("Discussão atualizada.");
+      } catch (err) { aviso(err.message); } finally { botao.disabled = false; }
+      return;
+    }
     request(`${api}/create`,{csrf,title:$("#topicoTitulo").value.trim(),message:$("#topicoTexto").value.trim(),category:$("#topicoCategoria").value}).then(()=>{form.reset();form.classList.remove("was-validated");bootstrap.Modal.getInstance($("#modalTopico")).hide();$("#filtroTopico").value="todos";$("#buscaTopico").value="";carregarTopicos();atualizarPontos(20,"Discussão publicada.");}).catch(err=>aviso(err.message));
   });
 
   $("#modalTopico").addEventListener("show.bs.modal", () => {
     if(!userId) aviso("Entre para participar do fórum.");
+  });
+
+  /* ---------- Edição de discussões e respostas (janelas no estilo do site) ---------- */
+  let edicaoTopicoId = null;
+  function contador(campo, alvo) {
+    const atualizar = () => { alvo.textContent = `${campo.value.length} / ${campo.maxLength}`; };
+    campo.addEventListener("input", atualizar); atualizar();
+    return atualizar;
+  }
+  const atualizarContadorTopico = contador($("#topicoTexto"), $("#topicoContador"));
+  const atualizarContadorResposta = contador($("#editRespostaTexto"), $("#editRespostaContador"));
+
+  function abrirEdicaoTopico(t) {
+    edicaoTopicoId = t.id;
+    const form = $("#formTopico"); form.classList.remove("was-validated");
+    $("#modalTopicoTitulo").textContent = "Editar discussão";
+    $("#topicoEnviar").textContent = "Salvar alterações";
+    $("#topicoTitulo").value = t.titulo;
+    $("#topicoCategoria").value = t.cat;
+    $("#topicoTexto").maxLength = 4000;
+    $("#topicoTexto").value = t.texto;
+    atualizarContadorTopico();
+    bootstrap.Modal.getOrCreateInstance($("#modalTopico")).show();
+  }
+  $("#modalTopico").addEventListener("hidden.bs.modal", () => {
+    if (edicaoTopicoId === null) return;
+    edicaoTopicoId = null; // volta ao modo "Nova discussão"
+    $("#modalTopicoTitulo").textContent = "Nova discussão";
+    $("#topicoEnviar").textContent = "Publicar (+20 pts)";
+    $("#topicoTexto").maxLength = 600;
+    $("#formTopico").reset(); atualizarContadorTopico();
+  });
+
+  let edicaoResposta = null;
+  function abrirEdicaoResposta(btn) {
+    const form = $("#formEditarResposta"); form.reset(); form.classList.remove("was-validated");
+    edicaoResposta = { id: btn.dataset.editarResposta, topicoId: btn.closest("[data-replies]").dataset.replies, temImagem: btn.dataset.temImagem === "1" };
+    $("#editRespostaTexto").value = decodeURIComponent(btn.dataset.message);
+    atualizarContadorResposta();
+    const bloco = $("#editRespostaImagem");
+    bloco.classList.toggle("d-none", !edicaoResposta.temImagem);
+    if (edicaoResposta.temImagem) {
+      bloco.querySelector("img").src = btn.dataset.imagem;
+      $("#editRespostaLegenda").value = decodeURIComponent(btn.dataset.caption || "");
+    }
+    bootstrap.Modal.getOrCreateInstance($("#modalEditarResposta")).show();
+  }
+  $("#editRespostaRemoverImg").addEventListener("change", (e) => { $("#editRespostaLegenda").disabled = e.target.checked; });
+  $("#formEditarResposta").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (!form.checkValidity()) { form.classList.add("was-validated"); return; }
+    const botao = $("#editRespostaEnviar"); botao.disabled = true;
+    try {
+      const dados = { csrf, message: $("#editRespostaTexto").value.trim() };
+      if (edicaoResposta.temImagem) {
+        if ($("#editRespostaRemoverImg").checked) dados.remove_image = 1;
+        else dados.caption = $("#editRespostaLegenda").value.trim();
+      }
+      await request(`${api}/updateReply/${edicaoResposta.id}`, dados);
+      bootstrap.Modal.getInstance($("#modalEditarResposta")).hide();
+      await carregarTopicos();
+      await mostrarRespostas(edicaoResposta.topicoId, true);
+      aviso("Resposta atualizada.");
+    } catch (err) { aviso(err.message); } finally { botao.disabled = false; }
   });
 
   /* ---------- Ranking ---------- */
@@ -226,7 +308,7 @@
   });
   function filtrarArtigos() {
     const filter=$("#filtroArtigos .btn-chip.active")?.dataset.filter||"todos", q=$("#buscaArtigo")?.value.trim().toLocaleLowerCase('pt-BR')||"";
-    $$("#listaArtigos .artigo").forEach(card=>card.classList.toggle("d-none",(filter!=="todos"&&card.dataset.cat!==filter)||!(`${card.textContent} ${card.dataset.author} ${card.dataset.search}`.toLocaleLowerCase('pt-BR').includes(q))));
+    $$("#listaArtigos .artigo").forEach(card=>card.classList.toggle("d-none",(filter==="com-resenha"?Number(card.dataset.resenhas||0)<1:(filter!=="todos"&&card.dataset.cat!==filter))||!(`${card.textContent} ${card.dataset.author} ${card.dataset.search}`.toLocaleLowerCase('pt-BR').includes(q))));
     $$('[data-search-content]').forEach(card=>card.classList.toggle("d-none",!(`${card.textContent} ${card.dataset.author}`.toLocaleLowerCase('pt-BR').includes(q))));
   }
   $("#buscaArtigo")?.addEventListener("input", filtrarArtigos);

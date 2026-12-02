@@ -11,6 +11,17 @@ class HomeController
     {
         if (session_status() === PHP_SESSION_NONE) session_start();
         $csrfToken = $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+
+        // Envia para o banco as imagens que estão só neste computador (a cada 10 minutos por visitante):
+        // é o que faz a foto de cada pessoa aparecer nos outros computadores que usam o mesmo banco.
+        if (($_SESSION['imagens_sync'] ?? 0) < time() - 600) {
+            $_SESSION['imagens_sync'] = time();
+            try {
+                \App\Services\ImageStore::syncLocal();
+            } catch (\Throwable $e) {
+                error_log('[nexos] sincronização de imagens: ' . $e->getMessage());
+            }
+        }
         $userPoints = 0;
         if (!empty($_SESSION['user']['id'])) {
             try {

@@ -25,6 +25,7 @@ class Conteudo
         $pdo = Database::connect();
         $base = 'SELECT a.id_artigo, a.titulo, a.resumo, a.conteudo, a.imagem, a.imagem_alt, a.icone,
                         a.link, a.fonte, c.slug, c.nome AS categoria,
+                        (SELECT COUNT(*) FROM Resenha rc WHERE rc.id_artigo = a.id_artigo AND rc.publicado = 1) AS resenhas,
                         COALESCE(p.nome_pessoa, a.fonte, \'Equipe Nexos\') AS autor
                  FROM artigo a
                  INNER JOIN categoria c ON c.id_categoria = a.id_categoria
@@ -74,7 +75,14 @@ class Conteudo
         }
 
         if ($minimo > 0 && count($externos) >= $minimo) {
-            return $externos;
+            // mesmo com os artigos da equipe ocultos, os que já têm resenha continuam na lista
+            $propriosComResenha = $pdo->query(
+                $base . 'AND a.link IS NULL
+                         AND EXISTS (SELECT 1 FROM Resenha r WHERE r.id_artigo = a.id_artigo AND r.publicado = 1)
+                         ORDER BY a.data_publicacao ASC, a.id_artigo ASC'
+            )->fetchAll();
+
+            return array_merge($propriosComResenha, $externos);
         }
 
         $proprios = $pdo

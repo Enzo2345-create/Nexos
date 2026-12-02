@@ -513,3 +513,10 @@ h1, h2, h3, h4, h5, .font-display {
 .lightbox figcaption { margin-top: .8rem; color: var(--rz-cream); font-size: 1rem; }
 .lightbox-fechar { position: absolute; top: .8rem; right: 1.2rem; font-size: 2.4rem; line-height: 1; color: var(--rz-cream); background: none; border: 0; }
 @media (max-width: 575.98px) { .reply-preview { grid-template-columns: 1fr; } .reply-preview img { width: 100%; height: 160px; } }
+
+/* ---------- Janelas de edição (discussões e respostas) ---------- */
+.contador-caracteres { margin-top: .3rem; text-align: right; font-size: .78rem; color: var(--rz-ink-soft); }
+.edit-resposta-img { display: grid; grid-template-columns: 120px 1fr; gap: .9rem; align-items: start;
+  padding: .75rem; background: var(--rz-paper); border: 2px solid var(--rz-ink); }
+.edit-resposta-img img { width: 120px; height: 90px; object-fit: cover; border: 2px solid var(--rz-ink); }
+@media (max-width: 575.98px) { .edit-resposta-img { grid-template-columns: 1fr; } .edit-resposta-img img { width: 100%; height: 160px; } }

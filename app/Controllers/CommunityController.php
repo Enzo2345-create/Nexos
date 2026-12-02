@@ -94,7 +94,7 @@ class CommunityController
 
         $db=Database::connect(); $temColunas=$this->ensureReplyColumns($db);
         $imagem=$this->saveReplyImage($_FILES['image']??null);
-        if ($imagem!==null && !$temColunas) { $this->deleteReplyImage($imagem); $this->json(['error'=>'Aplique database/respostas_imagens.sql para ativar imagens nas respostas.'],500); }
+        if ($imagem!==null && !$temColunas) { $this->deleteReplyImage($imagem); $this->json(['error'=>'O banco ainda não tem as colunas de imagem das respostas. Quem administra o MySQL precisa rodar database/atualizacao_banco.sql uma vez.'],500); }
 
         if ($temColunas) {
             $s=$db->prepare('INSERT INTO Resposta(id_topico,id_usuario,mensagem,imagem,legenda) SELECT id_topico,?,?,?,? FROM Topico WHERE id_topico=? AND publicado=1');
@@ -104,6 +104,7 @@ class CommunityController
             $s->execute([$u['id'],$message,(int)$id]);
         }
         if (!$s->rowCount()) { $this->deleteReplyImage($imagem); $this->json(['error'=>'Discussão não encontrada.'],404); }
+        if ($imagem!==null) \App\Services\ImageStore::persist($imagem); // cópia no banco: aparece em todos os computadores
         $this->json(['ok'=>true],201);
     }
 
@@ -123,9 +124,23 @@ class CommunityController
 
     public function updateTopic(string $id=''): void
     {
-        $this->requirePost();$u=$this->user();$this->csrf();$title=trim($_POST['title']??'');$message=trim($_POST['message']??'');
-        if(mb_strlen($title)<5||mb_strlen($title)>160||mb_strlen($message)<10||mb_strlen($message)>4000)$this->json(['error'=>'Confira o título e a mensagem.'],422);
-        $s=Database::connect()->prepare('UPDATE Topico SET titulo=?,mensagem=?,atualizado_em=NOW() WHERE id_topico=? AND id_usuario=? AND publicado=1');$s->execute([$title,$message,(int)$id,(int)$u['id']]);if(!$s->rowCount())$this->json(['error'=>'Discussão não encontrada ou sem permissão.'],404);$this->json(['ok'=>true]);
+        $this->requirePost(); $u=$this->user(); $this->csrf();
+        $title=trim($_POST['title']??''); $message=trim($_POST['message']??''); $cat=$_POST['category']??null;
+        if (mb_strlen($title)<5 || mb_strlen($title)>160 || mb_strlen($message)<10 || mb_strlen($message)>4000) $this->json(['error'=>'Confira o título e a mensagem.'],422);
+        if ($cat!==null && !in_array($cat,['historia','indigena','educacao','imigracao'],true)) $this->json(['error'=>'Categoria inválida.'],422);
+        $db=Database::connect();
+        if ($cat!==null) {
+            $s=$db->prepare('UPDATE Topico SET titulo=?,mensagem=?,categoria=?,atualizado_em=NOW() WHERE id_topico=? AND id_usuario=? AND publicado=1');
+            $s->execute([$title,$message,$cat,(int)$id,(int)$u['id']]);
+        } else {
+            $s=$db->prepare('UPDATE Topico SET titulo=?,mensagem=?,atualizado_em=NOW() WHERE id_topico=? AND id_usuario=? AND publicado=1');
+            $s->execute([$title,$message,(int)$id,(int)$u['id']]);
+        }
+        if (!$s->rowCount()) {
+            $c=$db->prepare('SELECT 1 FROM Topico WHERE id_topico=? AND id_usuario=? AND publicado=1'); $c->execute([(int)$id,(int)$u['id']]);
+            if (!$c->fetchColumn()) $this->json(['error'=>'Discussão não encontrada ou sem permissão.'],404);
+        }
+        $this->json(['ok'=>true]);
     }
 
     public function removeReply(string $id=''): void
@@ -147,8 +162,13 @@ class CommunityController
     {
         $this->requirePost(); $u=$this->user(); $this->csrf(); $message=trim($_POST['message']??'');
         if (mb_strlen($message)<2 || mb_strlen($message)>3000) $this->json(['error'=>'A resposta deve ter de 2 a 3000 caracteres.'],422);
-        $db=Database::connect(); $temColunas=$this->ensureReplyColumns($db);
-        if ($temColunas && isset($_POST['caption'])) {
+        $db=Database::connect(); $temColunas=$this->ensureReplyColumns($db); $removida=null;
+        if ($temColunas && !empty($_POST['remove_image'])) {
+            $q=$db->prepare('SELECT imagem FROM Resposta WHERE id_resposta=? AND id_usuario=? AND publicado=1'); $q->execute([(int)$id,(int)$u['id']]); $removida=$q->fetchColumn() ?: null;
+            $apagaCopia=\App\Services\ImageStore::temColunas()?',imagem_dados=NULL':'';
+            $s=$db->prepare('UPDATE Resposta SET mensagem=?,imagem=NULL,legenda=NULL'.$apagaCopia.' WHERE id_resposta=? AND id_usuario=? AND publicado=1');
+            $s->execute([$message,(int)$id,(int)$u['id']]);
+        } elseif ($temColunas && isset($_POST['caption'])) {
             $caption=trim($_POST['caption']);
             if (mb_strlen($caption)>200) $this->json(['error'=>'A legenda deve ter até 200 caracteres.'],422);
             $s=$db->prepare('UPDATE Resposta SET mensagem=?,legenda=IF(imagem IS NULL,NULL,?) WHERE id_resposta=? AND id_usuario=? AND publicado=1');
@@ -161,6 +181,7 @@ class CommunityController
             $c=$db->prepare('SELECT 1 FROM Resposta WHERE id_resposta=? AND id_usuario=? AND publicado=1'); $c->execute([(int)$id,(int)$u['id']]);
             if (!$c->fetchColumn()) $this->json(['error'=>'Resposta não encontrada ou sem permissão.'],404);
         }
+        $this->deleteReplyImage($removida);
         $this->json(['ok'=>true]);
     }
 
@@ -203,9 +224,7 @@ class CommunityController
     /** Apaga do disco a imagem de uma resposta (só aceita caminhos gerados por saveReplyImage). */
     private function deleteReplyImage(?string $caminho): void
     {
-        if ($caminho && preg_match('#^uploads/respostas/[a-f0-9]{32}\.(jpg|png|webp)$#',$caminho)) {
-            @unlink(__DIR__.'/../../public/'.$caminho);
-        }
+        \App\Services\ImageStore::remove($caminho); // apaga o arquivo (só caminhos gerados pelo site)
     }
 
     public function reviews(string $id=''): void

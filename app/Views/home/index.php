@@ -240,6 +240,7 @@
           <label class="visually-hidden" for="buscaArtigo">Pesquisar artigos</label><input class="form-control" type="search" id="buscaArtigo" placeholder="Buscar por palavra-chave ou autor" style="max-width:310px">
           <div class="d-flex flex-wrap gap-2" id="filtroArtigos">
             <button class="btn-chip active" data-filter="todos">Todos</button>
+            <button class="btn-chip" data-filter="com-resenha"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Com resenha</button>
             <?php foreach ($categorias as $cat): ?>
               <button class="btn-chip" data-filter="<?= e($cat['slug']) ?>"><?= e($cat['nome']) ?></button>
             <?php endforeach; ?>
@@ -254,7 +255,7 @@
 
         <div class="row g-4" id="listaArtigos">
           <?php foreach ($artigos as $a): ?>
-            <div class="col-md-6 col-lg-4 artigo reveal" data-cat="<?= e($a['slug']) ?>" data-author="<?= e($a['autor'] ?? 'Equipe Nexos') ?>" data-search="<?= e(strip_tags($a['conteudo'])) ?>">
+            <div class="col-md-6 col-lg-4 artigo reveal" data-cat="<?= e($a['slug']) ?>" data-resenhas="<?= (int) ($a['resenhas'] ?? 0) ?>" data-author="<?= e($a['autor'] ?? 'Equipe Nexos') ?>" data-search="<?= e(strip_tags($a['conteudo'])) ?>">
               <article class="card-raizes">
                 <?php if (!empty($a['imagem'])): ?>
                   <?php if (!empty($a['link'])): /* foto de um site externo: se não carregar, volta ao cartão com ícone */ ?>
@@ -593,11 +594,47 @@
             <label for="topicoTexto" class="form-label fw-semibold">Mensagem</label>
             <textarea class="form-control" id="topicoTexto" rows="4" required maxlength="600" placeholder="Compartilhe sua ideia com respeito."></textarea>
             <div class="invalid-feedback">Escreva sua mensagem.</div>
+            <div class="contador-caracteres" id="topicoContador" aria-live="polite"></div>
           </div>
         </div>
         <div class="modal-footer border-0">
           <button type="button" class="btn btn-raizes-outline" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-raizes">Publicar (+20 pts)</button>
+          <button type="submit" class="btn btn-raizes" id="topicoEnviar">Publicar (+20 pts)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Editar resposta -->
+  <div class="modal fade" id="modalEditarResposta" tabindex="-1" aria-labelledby="modalEditarRespostaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content" id="formEditarResposta" novalidate>
+        <div class="modal-header border-0">
+          <h2 class="modal-title h3" id="modalEditarRespostaTitulo">Editar resposta</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="editRespostaTexto" class="form-label fw-semibold">Sua resposta</label>
+            <textarea class="form-control" id="editRespostaTexto" rows="4" required minlength="2" maxlength="3000"></textarea>
+            <div class="invalid-feedback">Escreva sua resposta (mínimo 2 caracteres).</div>
+            <div class="contador-caracteres" id="editRespostaContador" aria-live="polite"></div>
+          </div>
+          <div class="edit-resposta-img d-none" id="editRespostaImagem">
+            <img src="" alt="Imagem anexada à resposta">
+            <div>
+              <label for="editRespostaLegenda" class="form-label fw-semibold">Legenda da imagem</label>
+              <input type="text" class="form-control" id="editRespostaLegenda" maxlength="200" placeholder="Legenda (opcional)">
+              <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="editRespostaRemoverImg">
+                <label class="form-check-label" for="editRespostaRemoverImg">Remover a imagem desta resposta</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-raizes-outline" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-raizes" id="editRespostaEnviar">Salvar alterações</button>
         </div>
       </form>
     </div>

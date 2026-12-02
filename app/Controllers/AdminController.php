@@ -32,7 +32,9 @@ class AdminController
 
     public function deleteArticle(string $id=''): void
     {
-        $this->guard();$this->post();$this->csrf();$s=Database::connect()->prepare('DELETE FROM Artigo WHERE id_artigo=?');$s->execute([(int)$id]);header('Location: '.url('admin/index'));exit;
+        $this->guard();$this->post();$this->csrf();$db=Database::connect();$q=$db->prepare('SELECT COUNT(*) FROM Resenha WHERE id_artigo=?');$q->execute([(int)$id]);
+        if((int)$q->fetchColumn()>0){$s=$db->prepare('UPDATE Artigo SET publicado=0 WHERE id_artigo=?');}else{$s=$db->prepare('DELETE FROM Artigo WHERE id_artigo=?');}
+        $s->execute([(int)$id]); /* artigo com resenhas é arquivado (some do site) em vez de apagado: as resenhas ficam salvas */header('Location: '.url('admin/index'));exit;
     }
 
     public function saveNews(): void

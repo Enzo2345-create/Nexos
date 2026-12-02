@@ -676,5 +676,4 @@
       </div>
     </div>
   </div>
-
-  <!-- Scripts -->
+  

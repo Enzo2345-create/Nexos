@@ -25,7 +25,8 @@ class Conteudo
         $pdo = Database::connect();
         $base = 'SELECT a.id_artigo, a.titulo, a.resumo, a.conteudo, a.imagem, a.imagem_alt, a.icone,
                         a.link, a.fonte, c.slug, c.nome AS categoria,
-                        COALESCE(p.nome_pessoa, a.fonte, \'Equipe Nexos\') AS autor
+                        COALESCE(p.nome_pessoa, a.fonte, \'Equipe Nexos\') AS autor,
+                        (SELECT COUNT(*) FROM Resenha r WHERE r.id_artigo=a.id_artigo AND r.publicado=1) AS total_resenhas
                  FROM artigo a
                  INNER JOIN categoria c ON c.id_categoria = a.id_categoria
                  LEFT JOIN Administrador ad ON ad.id_pessoa=a.id_admin

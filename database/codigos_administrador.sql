@@ -1,7 +1,5 @@
 USE nexos;
 
--- Códigos de administrador (cadastro). Só o hash do código fica no banco.
--- Esta tabela também é criada sozinha pelo script bin/gerar_codigos_admin.php; use este arquivo só se preferir criar à mão.
 CREATE TABLE IF NOT EXISTS CodigoAdministrador (
     id_codigo INT AUTO_INCREMENT PRIMARY KEY,
     codigo_hash CHAR(64) NOT NULL UNIQUE,

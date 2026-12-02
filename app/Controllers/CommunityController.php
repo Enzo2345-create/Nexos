@@ -14,20 +14,16 @@ class CommunityController
             $t['curtidas'] = 0;
             $t['quando'] = date('d/m/Y', strtotime($t['criado_em']));
             $t['autor'] = $t['nome_pessoa'];
-            $t['foto'] = !empty($t['foto_de_perfil']) ? url($t['foto_de_perfil']) : null;
-            unset($t['foto_de_perfil']);
             $t['texto'] = $t['mensagem'];
+            $t['foto'] = !empty($t['foto_de_perfil']) ? \asset($t['foto_de_perfil']) : null;
             return $t;
-        }, Database::connect()->query('SELECT t.id_topico,t.id_usuario,t.categoria AS cat,t.titulo,t.mensagem,p.nome_pessoa,MAX(u.foto_de_perfil) AS foto_de_perfil,t.criado_em,COUNT(r.id_resposta) AS respostas FROM Topico t JOIN Pessoa p ON p.id_pessoa=t.id_usuario AND p.ativo=1 JOIN Usuario u ON u.id_pessoa=p.id_pessoa LEFT JOIN Resposta r ON r.id_topico=t.id_topico AND r.publicado=1 WHERE t.publicado=1 GROUP BY t.id_topico ORDER BY t.criado_em DESC')->fetchAll()));
+        }, Database::connect()->query('SELECT t.id_topico,t.id_usuario,t.categoria AS cat,t.titulo,t.mensagem,p.nome_pessoa,MAX(u.foto_de_perfil) AS foto_de_perfil,t.criado_em,COUNT(r.id_resposta) AS respostas FROM Topico t JOIN Pessoa p ON p.id_pessoa=t.id_usuario AND p.ativo=1 LEFT JOIN Usuario u ON u.id_pessoa=p.id_pessoa LEFT JOIN Resposta r ON r.id_topico=t.id_topico AND r.publicado=1 WHERE t.publicado=1 GROUP BY t.id_topico ORDER BY t.criado_em DESC')->fetchAll()));
     }
 
     public function ranking(): void
     {
-        $rows=Database::connect()->query('SELECT p.id_pessoa AS id_usuario,p.nome_pessoa,MAX(u.foto_de_perfil) AS foto_de_perfil,COALESCE(SUM(pt.pontos),0) AS pontos FROM Pontuacao pt JOIN Pessoa p ON p.id_pessoa=pt.id_usuario AND p.ativo=1 JOIN Usuario u ON u.id_pessoa=p.id_pessoa WHERE pt.criado_em >= DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) GROUP BY p.id_pessoa ORDER BY pontos DESC LIMIT 10')->fetchAll();
-        foreach ($rows as &$row) {
-            $row['foto'] = !empty($row['foto_de_perfil']) ? url($row['foto_de_perfil']) : null;
-            unset($row['foto_de_perfil']);
-        }
+        $rows=Database::connect()->query('SELECT p.id_pessoa AS id_usuario,p.nome_pessoa,MAX(u.foto_de_perfil) AS foto_de_perfil,COALESCE(SUM(pt.pontos),0) AS pontos FROM Pontuacao pt JOIN Pessoa p ON p.id_pessoa=pt.id_usuario AND p.ativo=1 LEFT JOIN Usuario u ON u.id_pessoa=p.id_pessoa WHERE pt.criado_em >= DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) GROUP BY p.id_pessoa ORDER BY pontos DESC LIMIT 10')->fetchAll();
+        foreach ($rows as &$row) $row['foto'] = !empty($row['foto_de_perfil']) ? \asset($row['foto_de_perfil']) : null;
         unset($row);
         $this->json($rows);
     }

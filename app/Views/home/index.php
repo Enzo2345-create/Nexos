@@ -41,7 +41,7 @@
                 <div class="fw-semibold mb-2">Sua conta</div>
                 <div class="small text-soft mb-2">@<?= e($_SESSION['user']['username'] ?? '') ?></div>
                 <a class="btn btn-raizes-outline btn-sm w-100 mb-2" href="<?= url('auth/profile') ?>"><i class="bi bi-person me-1"></i>Ver e editar perfil</a>
-                <?php if (($_SESSION['user']['role'] ?? '') === 'administrador'): ?><a class="btn btn-raizes btn-sm w-100 mb-2" href="<?= url('admin/index') ?>"><i class="bi bi-gear me-1"></i>Gestão de conteúdo</a><a class="btn btn-raizes-outline btn-sm w-100 mb-2" href="<?= url('user/index') ?>"><i class="bi bi-people me-1"></i>Gerenciar usuários</a><?php endif; ?>
+                <?php if (($_SESSION['user']['role'] ?? '') === 'administrador'): ?><a class="btn btn-raizes btn-sm w-100 mb-2" href="<?= url('admin/index') ?>"><i class="bi bi-gear me-1"></i>Gestão de conteúdo</a><?php endif; ?>
                 <?php if (!empty($_SESSION['photo_error'])): ?>
                   <div class="alert alert-danger py-2 small" role="alert"><?= e($_SESSION['photo_error']) ?></div>
                   <?php unset($_SESSION['photo_error']); ?>
@@ -243,6 +243,7 @@
             <?php foreach ($categorias as $cat): ?>
               <button class="btn-chip" data-filter="<?= e($cat['slug']) ?>"><?= e($cat['nome']) ?></button>
             <?php endforeach; ?>
+            <button class="btn-chip" data-filter="resenhas">Com resenhas</button>
           </div>
         </div>
 
@@ -254,7 +255,7 @@
 
         <div class="row g-4" id="listaArtigos">
           <?php foreach ($artigos as $a): ?>
-            <div class="col-md-6 col-lg-4 artigo reveal" data-cat="<?= e($a['slug']) ?>" data-author="<?= e($a['autor'] ?? 'Equipe Nexos') ?>" data-search="<?= e(strip_tags($a['conteudo'])) ?>">
+            <div class="col-md-6 col-lg-4 artigo reveal" data-cat="<?= e($a['slug']) ?>" data-resenhas="<?= (int)($a['total_resenhas'] ?? 0) ?>" data-author="<?= e($a['autor'] ?? 'Equipe Nexos') ?>" data-search="<?= e(strip_tags($a['conteudo'])) ?>">
               <article class="card-raizes">
                 <?php if (!empty($a['imagem'])): ?>
                   <?php if (!empty($a['link'])): /* foto de um site externo: se não carregar, volta ao cartão com ícone */ ?>
@@ -557,6 +558,26 @@
           <a href="#comunidade" class="btn btn-raizes" data-bs-dismiss="modal">Debater no fórum</a>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Editar tópico -->
+  <div class="modal fade" id="modalEditarTopico" tabindex="-1" aria-labelledby="modalEditarTopicoTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content" id="formEditarTopico" novalidate>
+        <div class="modal-header border-0">
+          <h2 class="modal-title h3" id="modalEditarTopicoTitulo">Editar discussão</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3"><label for="editarTopicoTitulo" class="form-label fw-semibold">Título</label><input class="form-control" id="editarTopicoTitulo" required minlength="5" maxlength="160"></div>
+          <div><label for="editarTopicoTexto" class="form-label fw-semibold">Mensagem</label><textarea class="form-control" id="editarTopicoTexto" rows="5" required minlength="10" maxlength="4000"></textarea></div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-raizes-outline" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-raizes">Salvar alterações</button>
+        </div>
+      </form>
     </div>
   </div>
 

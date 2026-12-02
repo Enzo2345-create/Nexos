@@ -311,8 +311,7 @@ h1, h2, h3, h4, h5, .font-display {
   flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   font-weight: 700; font-size: .95rem; border: 2px solid var(--rz-ink);
 }
-.avatar-photo { display: block; object-fit: cover; object-position: center; }
-.rank-avatar { flex-basis: 36px; width: 36px; height: 36px; font-size: .8rem; }
+.avatar-photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: center; }
 .av-1 { background: var(--rz-maroon); color: var(--rz-cream); }
 .av-2 { background: var(--rz-gold); color: var(--rz-ink); }
 .av-3 { background: var(--rz-rust); color: var(--rz-cream); }
@@ -324,7 +323,6 @@ h1, h2, h3, h4, h5, .font-display {
 .rank-item:last-child { border-bottom: 0; }
 .rank-pos { font-family: var(--rz-font-display); width: 26px; font-size: 1.2rem; color: var(--rz-orange); }
 .rank-item .points-pill { background: var(--rz-ink); color: var(--rz-cream); border-color: var(--rz-ink); }
-.topic-meta .btn { --bs-btn-padding-x: .65rem; --bs-btn-padding-y: .35rem; --bs-btn-font-size: .78rem; letter-spacing: .04em; }
 
 .rules li { display: flex; gap: .6rem; }
 .rules li::before { content: "✷"; color: var(--rz-orange); }

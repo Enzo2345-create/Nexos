@@ -35,6 +35,11 @@ try {
 } catch (PDOException $e) {
     error_log('[nexos] ' . $e->getMessage());
     http_response_code(503);
+    if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => 'Não foi possível concluir a operação no banco de dados. Confira se o MySQL está ativo e se as tabelas do projeto foram importadas.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     echo '<!DOCTYPE html><html lang="pt-BR"><meta charset="UTF-8"><title>Banco indisponível</title>'
         . '<body style="font-family:sans-serif;max-width:560px;margin:15vh auto;padding:0 1rem">'
         . '<h1>Não foi possível acessar o banco de dados</h1>'

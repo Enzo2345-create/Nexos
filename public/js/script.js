@@ -53,8 +53,16 @@
   let topicos = [];
   const forum = $("#listaTopicos"), api = forum.dataset.api, csrf = forum.dataset.csrf, userId = Number(forum.dataset.userId || 0);
   async function request(path, data) {
-    const res = await fetch(path, data ? {method:"POST",body:(data instanceof FormData ? data : new URLSearchParams(data))} : {cache:"no-store"});
-    const body = await res.json(); if (!res.ok) throw new Error(body.error || "A operação não foi concluída."); return body;
+    const options = data
+      ? { method: "POST", body: (data instanceof FormData ? data : new URLSearchParams(data)), headers: { Accept: "application/json" } }
+      : { cache: "no-store", headers: { Accept: "application/json" } };
+    const res = await fetch(path, options);
+    const raw = await res.text();
+    let body;
+    try { body = raw ? JSON.parse(raw) : {}; }
+    catch (_) { throw new Error(res.ok ? "O servidor respondeu em um formato inesperado. Atualize a página e tente novamente." : `Não foi possível concluir a operação (erro ${res.status}). Confira o banco de dados e tente novamente.`); }
+    if (!res.ok) throw new Error(body.error || "A operação não foi concluída.");
+    return body;
   }
   const uploadBase = forum.dataset.uploadBase || "";
   function figuraResposta(r) {
@@ -94,7 +102,7 @@
     $("#listaTopicos").innerHTML = lista.map((t, i) => {
       return `
         <div class="topic">
-          ${t.foto ? `<img class="avatar avatar-photo" src="${escapeHTML(t.foto)}" alt="Foto de perfil de ${escapeHTML(t.autor)}">` : `<div class="avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(t.autor))}</div>`}
+          <div class="avatar av-${(i % 4) + 1}" aria-hidden="true">${t.foto ? `<img class="avatar-photo" src="${escapeHTML(t.foto)}" alt="" loading="lazy" onerror="this.remove();this.parentElement.textContent='${iniciais(t.autor)}'">` : escapeHTML(iniciais(t.autor))}</div>
           <div class="flex-grow-1">
             <span class="badge-cat badge-${t.cat}">${CATEGORIAS[t.cat]}</span>
             <h4 class="mt-2">${escapeHTML(t.titulo)}</h4>
@@ -137,7 +145,15 @@
     const reply=e.target.closest("[data-responder]"), remove=e.target.closest("[data-remover]"), edit=e.target.closest("[data-editar]");
     try {
       if(remove) { if(confirm(document.body.dataset.role==="administrador"?"Remover esta discussão pela moderação?":"Remover sua discussão?")){await request(`${api}/removeTopic/${remove.dataset.remover}`,{csrf}); await carregarTopicos();} return; }
-      if(edit) { const t=topicos.find(x=>x.id===Number(edit.dataset.editar));const title=prompt("Editar título:",t.titulo);if(title===null)return;const message=prompt("Editar mensagem:",t.texto);if(message===null)return;await request(`${api}/updateTopic/${t.id}`,{csrf,title,message});await carregarTopicos();return; }
+      if(edit) {
+        const t = topicos.find(x => x.id === Number(edit.dataset.editar));
+        if (!t) return;
+        $("#editarTopicoTitulo").value = t.titulo;
+        $("#editarTopicoTexto").value = t.texto;
+        $("#formEditarTopico").dataset.id = t.id;
+        bootstrap.Modal.getOrCreateInstance($("#modalEditarTopico")).show();
+        return;
+      }
       if(reply) { await mostrarRespostas(reply.dataset.responder); return; }
       const editReply=e.target.closest('[data-editar-resposta]');if(editReply){const message=prompt('Edite sua resposta:',decodeURIComponent(editReply.dataset.message));if(message===null)return;const dados={csrf,message};if(editReply.dataset.temImagem==='1'){const legenda=prompt('Edite a legenda da imagem (deixe vazio para remover a legenda):',decodeURIComponent(editReply.dataset.caption||''));if(legenda===null)return;dados.caption=legenda;}const topicoId=editReply.closest('[data-replies]').dataset.replies;await request(`${api}/updateReply/${editReply.dataset.editarResposta}`,dados);await carregarTopicos();await mostrarRespostas(topicoId,true);return;}
       const removeReply=e.target.closest('[data-remover-resposta]');if(removeReply&&confirm('Excluir esta resposta?')){await request(`${api}/removeReply/${removeReply.dataset.removerResposta}`,{csrf});removeReply.closest('article').remove();}
@@ -194,6 +210,25 @@
   $("#buscaTopico").addEventListener("input", renderTopicos);
   $("#filtroTopico").addEventListener("change", renderTopicos);
 
+  $("#formEditarTopico").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (!form.reportValidity()) return;
+    const botao = form.querySelector('[type="submit"]');
+    botao.disabled = true;
+    try {
+      await request(`${api}/updateTopic/${form.dataset.id}`, {
+        csrf,
+        title: $("#editarTopicoTitulo").value.trim(),
+        message: $("#editarTopicoTexto").value.trim(),
+      });
+      bootstrap.Modal.getInstance($("#modalEditarTopico")).hide();
+      await carregarTopicos();
+      aviso("Discussão atualizada.");
+    } catch (err) { aviso(err.message); }
+    finally { botao.disabled = false; }
+  });
+
   $("#formTopico").addEventListener("submit", (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -211,7 +246,7 @@
     request(api + "/ranking").then(pessoas => { $("#ranking").innerHTML = pessoas.map((p, i) => `
       <div class="rank-item ${p.eu ? "fw-semibold" : ""}">
         <span class="rank-pos">${i + 1}</span>
-        ${p.foto ? `<img class="avatar rank-avatar avatar-photo" src="${escapeHTML(p.foto)}" alt="Foto de perfil de ${escapeHTML(p.nome_pessoa)}">` : `<div class="avatar rank-avatar av-${(i % 4) + 1}" aria-hidden="true">${escapeHTML(iniciais(p.nome_pessoa))}</div>`}
+        <div class="avatar av-${(i % 4) + 1}" style="flex-basis:36px;width:36px;height:36px;font-size:.8rem">${p.foto ? `<img class="avatar-photo" src="${escapeHTML(p.foto)}" alt="" loading="lazy" onerror="this.remove();this.parentElement.textContent='${iniciais(p.nome_pessoa)}'">` : escapeHTML(iniciais(p.nome_pessoa))}</div>
         <span class="flex-grow-1 small">${escapeHTML(p.nome_pessoa)}</span>
         <span class="points-pill">${p.pontos}</span>
       </div>`).join("") || '<p class="text-soft small">Participe para aparecer no ranking semanal.</p>'; }).catch(()=>{});
@@ -226,7 +261,12 @@
   });
   function filtrarArtigos() {
     const filter=$("#filtroArtigos .btn-chip.active")?.dataset.filter||"todos", q=$("#buscaArtigo")?.value.trim().toLocaleLowerCase('pt-BR')||"";
-    $$("#listaArtigos .artigo").forEach(card=>card.classList.toggle("d-none",(filter!=="todos"&&card.dataset.cat!==filter)||!(`${card.textContent} ${card.dataset.author} ${card.dataset.search}`.toLocaleLowerCase('pt-BR').includes(q))));
+    $$("#listaArtigos .artigo").forEach(card=>{
+      const categoriaOk = filter === "todos" || filter === "resenhas" || card.dataset.cat === filter;
+      const resenhaOk = filter !== "resenhas" || Number(card.dataset.resenhas || 0) > 0;
+      const buscaOk = `${card.textContent} ${card.dataset.author} ${card.dataset.search}`.toLocaleLowerCase('pt-BR').includes(q);
+      card.classList.toggle("d-none", !(categoriaOk && resenhaOk && buscaOk));
+    });
     $$('[data-search-content]').forEach(card=>card.classList.toggle("d-none",!(`${card.textContent} ${card.dataset.author}`.toLocaleLowerCase('pt-BR').includes(q))));
   }
   $("#buscaArtigo")?.addEventListener("input", filtrarArtigos);

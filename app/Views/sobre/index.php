@@ -56,7 +56,7 @@ $cores = ['av-1', 'av-2', 'av-3', 'av-4'];
     <section class="section pt-4">
       <div class="container">
         <div class="section-head">
-          <h2 class="section-title">Integrantes</h2>
+          <h2 class="section-title">Desenvolvedores</h2>
           <span class="kicker">Equipe de desenvolvimento</span>
         </div>
         <div class="row g-4">

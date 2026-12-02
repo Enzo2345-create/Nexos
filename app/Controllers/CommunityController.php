@@ -104,7 +104,7 @@ class CommunityController
             $s->execute([$u['id'],$message,(int)$id]);
         }
         if (!$s->rowCount()) { $this->deleteReplyImage($imagem); $this->json(['error'=>'Discussão não encontrada.'],404); }
-        if ($imagem!==null) \App\Services\ImageStore::persist($imagem); // cópia no banco: aparece em todos os computadores
+        if ($imagem!==null) call_user_func(['App\\Services\\ImageStore','persist'],$imagem); // cópia no banco: aparece em todos os computadores
         $this->json(['ok'=>true],201);
     }
 
@@ -165,7 +165,7 @@ class CommunityController
         $db=Database::connect(); $temColunas=$this->ensureReplyColumns($db); $removida=null;
         if ($temColunas && !empty($_POST['remove_image'])) {
             $q=$db->prepare('SELECT imagem FROM Resposta WHERE id_resposta=? AND id_usuario=? AND publicado=1'); $q->execute([(int)$id,(int)$u['id']]); $removida=$q->fetchColumn() ?: null;
-            $apagaCopia=\App\Services\ImageStore::temColunas()?',imagem_dados=NULL':'';
+            $apagaCopia=$db->query("SHOW COLUMNS FROM Resposta LIKE 'imagem_dados'")->fetch()?',imagem_dados=NULL':'';
             $s=$db->prepare('UPDATE Resposta SET mensagem=?,imagem=NULL,legenda=NULL'.$apagaCopia.' WHERE id_resposta=? AND id_usuario=? AND publicado=1');
             $s->execute([$message,(int)$id,(int)$u['id']]);
         } elseif ($temColunas && isset($_POST['caption'])) {
@@ -224,7 +224,16 @@ class CommunityController
     /** Apaga do disco a imagem de uma resposta (só aceita caminhos gerados por saveReplyImage). */
     private function deleteReplyImage(?string $caminho): void
     {
-        \App\Services\ImageStore::remove($caminho); // apaga o arquivo (só caminhos gerados pelo site)
+        if (!$caminho) return;
+
+        $base=realpath(__DIR__.'/../../public/uploads/respostas');
+        $arquivo=realpath(__DIR__.'/../../public/'.$caminho);
+        if ($base===false || $arquivo===false) return;
+
+        $prefix=rtrim($base, '/\\').DIRECTORY_SEPARATOR;
+        if (strncmp($arquivo,$prefix,strlen($prefix))===0 && is_file($arquivo)) {
+            @unlink($arquivo);
+        }
     }
 
     public function reviews(string $id=''): void

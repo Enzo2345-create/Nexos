@@ -492,7 +492,7 @@
       <div class="row g-4 g-lg-5">
         <div class="col-lg-4">
           <div class="brand mb-3">NEXOS</div>
-          <p class="mb-0">Um espaço para conversar, ler e aprender sobre a diversidade étnico-racial do Brasil — com respeito e escuta. Projeto Integrador I do Curso Técnico em Informática para Internet — IF Baiano, Campus Guanambi.</p>
+          <p class="mb-0">Um espaço para conversar, ler e aprender sobre a diversidade étnico-racial do Brasil — com respeito e escuta. Projeto Interdisciplinar do Curso Técnico em Informática para Internet do IF Baiano, Campus Guanambi.</p>
         </div>
         <div class="col-6 col-lg-2">
           <h5>Explore</h5>
